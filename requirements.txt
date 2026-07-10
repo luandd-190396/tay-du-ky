@@ -1,0 +1,6 @@
+Pillow>=10.4.0
+Telethon>=1.36.0
+gspread>=6.1.2
+google-auth>=2.35.0
+PySide6>=6.7.2
+MetaTrader5>=5.0.45
