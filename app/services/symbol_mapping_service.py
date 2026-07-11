@@ -44,6 +44,26 @@ class SymbolMappingService:
             for row in rows
         ]
 
+    def list_all_mappings(self) -> list[SymbolMapping]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT scope_key, COALESCE(NULLIF(signal_symbol_display, ''), signal_symbol), broker_symbol, updated_at
+                FROM symbol_mappings
+                ORDER BY scope_key COLLATE NOCASE ASC,
+                         COALESCE(NULLIF(signal_symbol_display, ''), signal_symbol) COLLATE NOCASE ASC
+                """
+            ).fetchall()
+        return [
+            SymbolMapping(
+                scope_key=str(row[0]),
+                signal_symbol=str(row[1]),
+                broker_symbol=str(row[2]),
+                updated_at=str(row[3]),
+            )
+            for row in rows
+        ]
+
     def upsert_mapping(self, scope_key: str, signal_symbol: str, broker_symbol: str) -> SymbolMapping:
         normalized_scope = self._normalize_scope(scope_key)
         display_signal = signal_symbol.strip()
@@ -98,6 +118,18 @@ class SymbolMappingService:
             if broker_symbol:
                 return broker_symbol
         return None
+
+    def delete_mapping(self, scope_key: str, signal_symbol: str) -> None:
+        normalized_scope = self._normalize_scope(scope_key)
+        normalized_signal = self._normalize_symbol(signal_symbol)
+        if not normalized_signal:
+            return
+        with closing(self._connect()) as connection:
+            connection.execute(
+                "DELETE FROM symbol_mappings WHERE scope_key = ? AND signal_symbol = ?",
+                (normalized_scope, normalized_signal),
+            )
+            connection.commit()
 
     def _initialize(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)

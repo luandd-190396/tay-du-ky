@@ -64,6 +64,30 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## Build Windows EXE
+
+App duoc build theo dang `--onedir` de PySide6, MetaTrader5 va process xu ly nhieu MT5 hoat dong on dinh.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-build.txt
+.\build.ps1 -SkipInstall
+```
+
+Ket qua nam tai:
+
+```text
+dist/TayDuKy/
+|-- TayDuKy.exe
+|-- data/
+`-- _internal/
+```
+
+Truoc khi build, tao `.env` va dat `credentials/google-service-account.json` tren **may build** (khong commit). Script build se doc cac file nay, nhung gia tri vao bytecode cua EXE, roi xoa file tam `embedded_config.py`.
+
+`build.ps1` **khong** sao chep `.env` hay `credentials/*.json` dang file rieng vao `dist/`. Du lieu session, DB va log se duoc tao trong `data/` canh file EXE.
+
 ## Ghi chu
 
 - Session Telegram duoc luu tai `data/sessions/`.

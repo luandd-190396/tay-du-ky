@@ -82,7 +82,7 @@ class TelegramDialogsService:
         return dialogs
 
     def _build_session_path(self, phone: str) -> Path:
-        safe_phone = "".join(char for char in phone if char.isdigit() or char == "+").replace("+", "plus_")
+        safe_phone = "".join(char for char in phone if char.isdigit())
         safe_phone = safe_phone or "telegram_session"
         return self.settings.sessions_dir / safe_phone
 

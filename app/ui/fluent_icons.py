@@ -70,6 +70,10 @@ _ICON_BODIES = {
     "close": """
         <path d="M7 7l10 10M17 7 7 17" {stroke}/>
     """,
+    "logout": """
+        <path d="M10 5H6.5A2.5 2.5 0 0 0 4 7.5v9A2.5 2.5 0 0 0 6.5 19H10" {stroke}/>
+        <path d="M14.5 8.5 18 12l-3.5 3.5M18 12H9" {stroke}/>
+    """,
     "send": """
         <path d="M20 4 4.8 10.2a1 1 0 0 0 .1 1.9l5.6 1.8 1.8 5.6a1 1 0 0 0 1.9.1L20 4Z" {stroke}/>
         <path d="M10.4 13.6 20 4" {stroke}/>

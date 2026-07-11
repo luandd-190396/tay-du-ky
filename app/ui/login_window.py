@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 import tkinter as tk
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from tkinter import filedialog
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from PIL import Image, ImageTk
 
@@ -89,18 +90,24 @@ class LoginWindow:
         self.background_photo: Optional[ImageTk.PhotoImage] = None
         self.logo_photo: Optional[ImageTk.PhotoImage] = None
         self.flash_photo: Optional[ImageTk.PhotoImage] = None
+        self.flash_photo_size: tuple[int, int] | None = None
+        self.flash_animation = self._load_flash_animation()
+        self.flash_animation_frame = 0.0
         self.background_item = None
         self.overlay_item = None
         self.card_window = None
         self.current_card: Optional[tk.Frame] = None
         self.flash_loading_active = False
         self.flash_progress = 0
+        self._bg_size: tuple[int, int] | None = None
+        self._resize_after_id: str | None = None
 
         self.canvas = tk.Canvas(self.root, highlightthickness=0, bd=0, bg="#070707")
         self.canvas.pack(fill="both", expand=True)
         self.root.bind("<Configure>", self._on_window_resize)
 
         self._load_logo()
+        self._apply_window_icon()
         self._show_flash_screen()
         self.root.after(120, self._start_from_flash)
 
@@ -154,10 +161,25 @@ class LoginWindow:
         self.status_var.set(current_status)
 
     def _on_window_resize(self, event=None) -> None:
+        if event is not None and event.widget is not self.root:
+            return
+        if self._resize_after_id is not None:
+            self.root.after_cancel(self._resize_after_id)
+        self._resize_after_id = self.root.after(80, self._apply_window_resize)
+
+    def _apply_window_resize(self) -> None:
+        self._resize_after_id = None
         if self.current_screen == "flash":
             self._render_flash_screen()
             return
-        self._refresh_background(event)
+        self._refresh_background()
+
+    def _position_card(self) -> None:
+        if self.card_window is None:
+            return
+        width = max(self.root.winfo_width(), 980)
+        height = max(self.root.winfo_height(), 680)
+        self.canvas.coords(self.card_window, width * 0.68, height * 0.5)
 
     def _show_flash_screen(self) -> None:
         self.current_screen = "flash"
@@ -172,6 +194,7 @@ class LoginWindow:
 
         self.flash_loading_active = True
         self.flash_progress = 2
+        self.flash_animation_frame = float(self.flash_animation.get("ip", 0)) if self.flash_animation else 0.0
         self._render_flash_screen()
         self.root.after(60, self._tick_flash_loading)
 
@@ -191,6 +214,14 @@ class LoginWindow:
         if not self.flash_loading_active or self.current_screen != "flash":
             return
         self.flash_progress = min(92, self.flash_progress + 2)
+        if self.flash_animation:
+            first_frame = float(self.flash_animation.get("ip", 0))
+            last_frame = float(self.flash_animation.get("op", first_frame + 1))
+            frame_rate = float(self.flash_animation.get("fr", 30))
+            duration = max(1.0, last_frame - first_frame)
+            self.flash_animation_frame = first_frame + (
+                (self.flash_animation_frame - first_frame + frame_rate * 0.06) % duration
+            )
         self._render_flash_screen()
         self.root.after(60, self._tick_flash_loading)
 
@@ -205,22 +236,25 @@ class LoginWindow:
 
         flash_source = self.settings.flash_image_path if self.settings.flash_image_path.exists() else self.settings.logo_image_path
         try:
-            flash_image = Image.open(flash_source)
-            # Full-screen cover (crop center) so splash background always fills the screen.
-            src_w, src_h = flash_image.size
-            scale = max(width / src_w, height / src_h)
-            resized_w = max(1, int(src_w * scale))
-            resized_h = max(1, int(src_h * scale))
-            resized = flash_image.resize((resized_w, resized_h), Image.LANCZOS)
-            left = max(0, (resized_w - width) // 2)
-            top = max(0, (resized_h - height) // 2)
-            covered = resized.crop((left, top, left + width, top + height))
-            self.flash_photo = ImageTk.PhotoImage(covered)
+            if self.flash_photo is None or self.flash_photo_size != (width, height):
+                with Image.open(flash_source) as source_image:
+                    flash_image = source_image.convert("RGB")
+                # Full-screen cover (crop center) so splash background always fills the screen.
+                src_w, src_h = flash_image.size
+                scale = max(width / src_w, height / src_h)
+                resized_w = max(1, int(src_w * scale))
+                resized_h = max(1, int(src_h * scale))
+                resized = flash_image.resize((resized_w, resized_h), Image.LANCZOS)
+                left = max(0, (resized_w - width) // 2)
+                top = max(0, (resized_h - height) // 2)
+                covered = resized.crop((left, top, left + width, top + height))
+                self.flash_photo = ImageTk.PhotoImage(covered)
+                self.flash_photo_size = (width, height)
             self.canvas.create_image(0, 0, image=self.flash_photo, anchor="nw")
         except OSError:
             self.canvas.create_rectangle(0, 0, width, height, fill=self.FLASH_BG, outline="")
 
-        self._draw_flash_loading_bar(width, height)
+        self._draw_flash_loading_animation(width, height)
 
         self.canvas.create_text(
             width - 16,
@@ -231,56 +265,99 @@ class LoginWindow:
             anchor="se",
         )
 
-    def _draw_flash_loading_bar(self, width: int, height: int) -> None:
-        text_y = height - 122
-        dots_y = height - 80
-        self.canvas.create_text(
-            width // 2,
-            text_y,
-            text="L  O  A  D  I  N  G  .  .  .",
-            fill="#9D6B22",
-            font=("Segoe UI Semibold", 18),
-            anchor="center",
-        )
+    def _load_flash_animation(self) -> dict[str, Any] | None:
+        path = self.settings.flash_loading_animation_path
+        try:
+            with path.open("r", encoding="utf-8") as animation_file:
+                data = json.load(animation_file)
+        except (OSError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
 
-        dot_count = 22
-        spacing = max(16, min(32, width // 46))
-        total_width = (dot_count - 1) * spacing
-        start_x = (width - total_width) // 2
-        active_index = int((self.flash_progress / 100.0) * (dot_count - 1))
-        trail = 8
+    def _draw_flash_loading_animation(self, width: int, height: int) -> None:
+        animation = self.flash_animation
+        if not animation:
+            return
 
-        # Glow palette from bright center to darker tail.
-        glow_colors = [
-            "#FFF9D9",
-            "#FFEFA7",
-            "#F8D36A",
-            "#E8B24A",
-            "#D19335",
-            "#B37526",
-            "#945C1D",
-            "#7C4C18",
-        ]
+        source_width = max(1.0, float(animation.get("w", 500)))
+        source_height = max(1.0, float(animation.get("h", 500)))
+        display_size = max(140.0, min(200.0, min(width, height) * 0.22))
+        scale = display_size / max(source_width, source_height)
+        origin_x = (width - source_width * scale) / 2
+        origin_y = height - source_height * scale - 28
 
-        for index in range(dot_count):
-            cx = start_x + index * spacing
-            cy = dots_y
-
-            # Base dim dot.
-            self.canvas.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, fill="#6E4914", outline="#8C6221", width=1)
-
-            distance = active_index - index
-            if distance < 0 or distance > trail:
+        for layer in reversed(animation.get("layers", [])):
+            if not isinstance(layer, dict) or layer.get("ty") != 4:
+                continue
+            ellipse_size, fill_color = self._lottie_ellipse_style(layer)
+            position = self._lottie_position_at_frame(layer, self.flash_animation_frame)
+            if ellipse_size is None or position is None:
                 continue
 
-            color = glow_colors[min(distance, len(glow_colors) - 1)]
-            # Soft outer glow
-            self.canvas.create_oval(cx - 10, cy - 10, cx + 10, cy + 10, fill="#2E1E09", outline="")
-            # Main glow
-            self.canvas.create_oval(cx - 8, cy - 8, cx + 8, cy + 8, fill=color, outline="")
-            # Bright core for leading dots
-            core_color = "#FFFDE8" if distance <= 1 else "#FFEFC0"
-            self.canvas.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=core_color, outline="")
+            center_x = origin_x + position[0] * scale
+            center_y = origin_y + position[1] * scale
+            radius_x = ellipse_size[0] * scale / 2
+            radius_y = ellipse_size[1] * scale / 2
+            self.canvas.create_oval(
+                center_x - radius_x,
+                center_y - radius_y,
+                center_x + radius_x,
+                center_y + radius_y,
+                fill=fill_color,
+                outline="",
+            )
+
+    @staticmethod
+    def _lottie_ellipse_style(layer: dict[str, Any]) -> tuple[tuple[float, float] | None, str]:
+        ellipse_size: tuple[float, float] | None = None
+        fill_color = "#F17D11"
+        for shape_group in layer.get("shapes", []):
+            for item in shape_group.get("it", []):
+                if item.get("ty") == "el":
+                    values = item.get("s", {}).get("k", [])
+                    if len(values) >= 2:
+                        ellipse_size = (float(values[0]), float(values[1]))
+                elif item.get("ty") == "fl":
+                    values = item.get("c", {}).get("k", [])
+                    if len(values) >= 3:
+                        rgb = [max(0, min(255, round(float(value) * 255))) for value in values[:3]]
+                        fill_color = "#{:02X}{:02X}{:02X}".format(*rgb)
+        return ellipse_size, fill_color
+
+    @staticmethod
+    def _lottie_position_at_frame(layer: dict[str, Any], frame: float) -> tuple[float, float] | None:
+        position_data = layer.get("ks", {}).get("p", {})
+        keyframes = position_data.get("k", [])
+        if not position_data.get("a"):
+            if len(keyframes) >= 2:
+                return float(keyframes[0]), float(keyframes[1])
+            return None
+        if not keyframes:
+            return None
+
+        if frame <= float(keyframes[0].get("t", 0)):
+            values = keyframes[0].get("s", [])
+            return (float(values[0]), float(values[1])) if len(values) >= 2 else None
+
+        for index, current in enumerate(keyframes[:-1]):
+            following = keyframes[index + 1]
+            start_frame = float(current.get("t", 0))
+            end_frame = float(following.get("t", start_frame + 1))
+            if frame >= end_frame:
+                continue
+            start_values = current.get("s", [])
+            end_values = following.get("s", start_values)
+            if len(start_values) < 2 or len(end_values) < 2:
+                return None
+            progress = max(0.0, min(1.0, (frame - start_frame) / max(1.0, end_frame - start_frame)))
+            eased = progress * progress * (3.0 - 2.0 * progress)
+            return (
+                float(start_values[0]) + (float(end_values[0]) - float(start_values[0])) * eased,
+                float(start_values[1]) + (float(end_values[1]) - float(start_values[1])) * eased,
+            )
+
+        values = keyframes[-1].get("s", [])
+        return (float(values[0]), float(values[1])) if len(values) >= 2 else None
 
     def _finish_flash_and_show_login(self, status_message: str | None = None) -> None:
         self.flash_loading_active = False
@@ -500,12 +577,21 @@ class LoginWindow:
         )
 
     def _show_mt5_setup_screen(self, status_message: Optional[str] = None) -> None:
+        self.flash_loading_active = False
+        if status_message:
+            self.status_var.set(status_message)
+        elif self.current_screen != "mt5_setup":
+            self.status_var.set(self._t("mt5.status_default"))
+
+        if self.current_screen == "mt5_setup" and self.current_card is not None and self.current_card.winfo_exists():
+            self.root.title(self._t("app.title_mt5"))
+            self._position_card()
+            if self.mt5_path_entry is not None and self.mt5_path_entry.winfo_exists():
+                self.mt5_path_entry.focus_set()
+            return
+
         self.current_screen = "mt5_setup"
         self.root.title(self._t("app.title_mt5"))
-        self.status_var.set(
-            status_message
-            or self._t("mt5.status_default")
-        )
 
         card = self._build_card(width=620, padding_x=44, padding_y=34)
         self._build_language_switch(card)
@@ -690,10 +776,30 @@ class LoginWindow:
         logo.thumbnail((176, 176))
         self.logo_photo = ImageTk.PhotoImage(logo)
 
+    def _apply_window_icon(self) -> None:
+        icon_path = self.settings.app_icon_path
+        if icon_path is None:
+            return
+        if icon_path.suffix.lower() == ".ico":
+            try:
+                self.root.iconbitmap(str(icon_path))
+                return
+            except tk.TclError:
+                pass
+        if self.logo_photo is not None:
+            try:
+                self.root.iconphoto(True, self.logo_photo)
+            except tk.TclError:
+                pass
+
     def _refresh_background(self, _event=None) -> None:
         width = max(self.root.winfo_width(), 980)
         height = max(self.root.winfo_height(), 680)
+        if self._bg_size == (width, height) and self.background_photo is not None:
+            self._position_card()
+            return
 
+        self._bg_size = (width, height)
         background = self.background_image.resize((width, height), Image.LANCZOS)
         self.background_photo = ImageTk.PhotoImage(background)
 
@@ -712,7 +818,7 @@ class LoginWindow:
         self.canvas.tag_raise(self.overlay_item)
         if self.card_window is not None:
             self.canvas.tag_raise(self.card_window)
-            self.canvas.coords(self.card_window, width * 0.68, height * 0.5)
+        self._position_card()
         self.canvas.config(width=width, height=height)
 
     def _handle_send_code(self) -> None:
@@ -821,9 +927,27 @@ class LoginWindow:
         self._continue_to_dashboard_or_mt5_setup()
 
     def _continue_to_dashboard_or_mt5_setup(self) -> None:
-        is_admin = self._is_admin_license()
-        active_account = self._resolve_active_mt5_account() if is_admin else None
-        saved_mt5_path = active_account.terminal_path if active_account is not None else self.app_state.mt5_terminal_path.strip()
+        if self.current_user is None:
+            self._return_to_login_for_authentication()
+            return
+        if self._is_admin_license():
+            accounts = self.mt5_account_service.list_accounts()
+            saved_mt5_path = self.app_state.mt5_terminal_path.strip()
+            if not accounts and not saved_mt5_path:
+                self._show_mt5_setup_screen()
+                return
+            if not accounts and saved_mt5_path:
+                try:
+                    self.mt5_launcher.validate_terminal_path(saved_mt5_path)
+                except MT5LauncherError as exc:
+                    self._show_mt5_setup_screen(str(exc))
+                    return
+            self.status_var.set(self._t("mt5.launch_status"))
+            self._set_busy(True)
+            self._run_in_background(self._launch_all_admin_mt5_accounts, self._after_launch_admin_mt5)
+            return
+
+        saved_mt5_path = self.app_state.mt5_terminal_path.strip()
         if not saved_mt5_path:
             self._show_mt5_setup_screen()
             return
@@ -834,21 +958,10 @@ class LoginWindow:
             self._show_mt5_setup_screen(self._t("mt5.invalid_saved_path"))
             return
 
-        if is_admin and active_account is None:
-            active_account = self._seed_mt5_account(str(validated_path), set_active=True)
-        elif is_admin and active_account is not None:
-            active_account = self.mt5_account_service.set_active(active_account.account_key) or active_account
-            self._save_app_state(
-                selected_mt5_account_key=active_account.account_key,
-            )
-        account_key = active_account.account_key if active_account is not None else ""
         self.mt5_path_var.set(str(validated_path))
         self.status_var.set(self._t("mt5.restore_and_open"))
         self._set_busy(True)
-        self._run_in_background(
-            lambda: (self.mt5_launcher.launch_minimized(str(validated_path)), account_key),
-            self._after_launch_mt5,
-        )
+        self._run_in_background(lambda: self.mt5_launcher.launch_minimized(str(validated_path)), self._after_launch_mt5)
 
     def _browse_mt5_terminal(self) -> None:
         selected_path = filedialog.askopenfilename(
@@ -865,16 +978,110 @@ class LoginWindow:
             self.status_var.set(self._t("mt5.path_selected"))
 
     def _handle_launch_mt5(self) -> None:
+        if self.current_user is None:
+            self._return_to_login_for_authentication()
+            return
+
+        selected_path = self.mt5_path_var.get().strip()
+        if not selected_path:
+            self.status_var.set(self._t("mt5.choose_terminal"))
+            return
+
+        try:
+            self.mt5_launcher.validate_terminal_path(selected_path)
+        except MT5LauncherError as exc:
+            self.status_var.set(str(exc))
+            return
+
         self.status_var.set(self._t("mt5.launch_status"))
         self._set_busy(True)
-        self._run_in_background(
-            self._launch_selected_mt5_account,
-            self._after_launch_mt5,
-        )
+        self._run_in_background(self._launch_selected_mt5_account, self._after_launch_mt5_with_account)
 
-    def _after_launch_mt5(self, result: tuple[Path, str]) -> None:
+    def _launch_all_admin_mt5_accounts(self) -> tuple[list[Path], str, str]:
+        accounts = self.mt5_account_service.list_accounts()
+        if not accounts:
+            legacy_path = self.mt5_path_var.get().strip() or self.app_state.mt5_terminal_path.strip()
+            if not legacy_path:
+                raise MT5LauncherError(self._t("mt5.choose_terminal"))
+            validated_path = self.mt5_launcher.validate_terminal_path(legacy_path)
+            seeded = self.mt5_account_service.ensure_legacy_account(
+                str(validated_path),
+                preferred_name=Path(validated_path).parent.name or Path(validated_path).stem or "MT5",
+                default_lot=self.app_state.mt5_default_lot if self.app_state.mt5_default_lot > 0 else self.settings.mt5_default_lot,
+                set_active=True,
+            )
+            accounts = [seeded] if seeded is not None else []
+
+        launched_paths: list[Path] = []
+        errors: list[str] = []
+        selected_account_key = ""
+
+        for account in accounts:
+            if account is None:
+                continue
+            if not selected_account_key:
+                selected_account_key = account.account_key
+            try:
+                launched_paths.append(self.mt5_launcher.launch_minimized(account.terminal_path))
+            except MT5LauncherError as exc:
+                errors.append(f"{account.display_name}: {exc}")
+
+        return launched_paths, selected_account_key, "\n".join(errors)
+
+    def _after_launch_admin_mt5(self, result: tuple[list[Path], str, str]) -> None:
         self._set_busy(False)
-        mt5_path, account_key = result
+        if self.current_user is None:
+            self._return_to_login_for_authentication()
+            return
+        launched_paths, account_key, errors = result
+        if not launched_paths:
+            message = errors or self._t("mt5.choose_terminal")
+            self._show_mt5_setup_screen(message)
+            return
+
+        selected_path = str(launched_paths[0])
+        if selected_path:
+            self._save_app_state(mt5_terminal_path=selected_path, selected_mt5_account_key=account_key)
+        self.mt5_path_var.set(selected_path)
+        self.dashboard_context = {
+            "telegram_id": str(self.current_user.account_id if self.current_user else ""),
+            "telegram_phone": self.current_user.phone if self.current_user else self.phone_var.get().strip(),
+            "telegram_username": self.current_user.username if self.current_user else "",
+            "telegram_name": (
+                " ".join(
+                    part
+                    for part in [
+                        self.current_user.first_name if self.current_user else "",
+                        self.current_user.last_name if self.current_user else "",
+                    ]
+                    if part
+                ).strip()
+                or "Ton Ngo Khong"
+            ),
+            "mt5_terminal_path": selected_path,
+            "license_expires_at": self.current_license.expires_at if self.current_license else "",
+            "license_status": self.current_license.status if self.current_license else "",
+            "license_role": self.current_license.role if self.current_license else "user",
+            "license_note": self.current_license.note if self.current_license else "",
+            "license_message": self.current_license.message if self.current_license else "",
+            "license_days_remaining": (
+                str(self.current_license.days_remaining)
+                if self.current_license and self.current_license.days_remaining is not None
+                else ""
+            ),
+            "selected_mt5_account_key": account_key,
+            "language": self.current_language,
+        }
+        if errors:
+            self.status_var.set(errors)
+        self.root.after(0, self._close_and_continue)
+
+    def _after_launch_mt5(self, mt5_path: Path, account_key: str = "") -> None:
+        self._set_busy(False)
+        if self.current_user is None:
+            self._return_to_login_for_authentication()
+            return
+        self._save_app_state(mt5_terminal_path=str(mt5_path), selected_mt5_account_key=account_key)
         self.mt5_path_var.set(str(mt5_path))
         self.dashboard_context = {
             "telegram_id": str(self.current_user.account_id if self.current_user else ""),
@@ -907,6 +1114,10 @@ class LoginWindow:
         }
         self.root.after(0, self._close_and_continue)
 
+    def _after_launch_mt5_with_account(self, result: tuple[Path, str]) -> None:
+        mt5_path, account_key = result
+        self._after_launch_mt5(mt5_path, account_key=account_key)
+
     def _reset_form(self) -> None:
         self.executor.submit(self.telegram_service.close)
         self.phone_var.set("")
@@ -919,6 +1130,15 @@ class LoginWindow:
         self.current_step = "phone"
         self.root.title(self._t("app.title_login"))
         self._show_login_screen()
+
+    def _return_to_login_for_authentication(self) -> None:
+        self.dashboard_context = None
+        self.current_user = None
+        self.current_license = None
+        self.current_step = "phone"
+        self._show_login_screen()
+        self.status_var.set(self._t("login.authentication_required"))
+        self._set_step("phone")
 
     def _logout_current_account(self) -> None:
         self._save_app_state(telegram_phone="")
@@ -997,7 +1217,10 @@ class LoginWindow:
             return
         except MT5LauncherError as exc:
             self._set_busy(False)
-            self.status_var.set(str(exc))
+            if self.current_user is not None and self.current_license and self.current_license.is_valid:
+                self._show_mt5_setup_screen(str(exc))
+            else:
+                self.status_var.set(str(exc))
             return
         except Exception as exc:
             self._set_busy(False)

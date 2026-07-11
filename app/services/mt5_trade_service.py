@@ -51,9 +51,9 @@ class MT5TradeService:
             trade_lot = self._normalize_lot(default_lot if default_lot is not None else self.settings.mt5_default_lot)
 
             if signal.action == "open":
-                self._open_signal(mt5, signal, mt5_comment, trade_lot, logs)
-                success = True
-                status_code = "opened"
+                opened = self._open_signal(mt5, signal, mt5_comment, trade_lot, logs)
+                success = opened
+                status_code = "opened" if opened else "ignored"
             elif signal.action == "update":
                 updated_any = self._update_signal(mt5, signal, mt5_comment, logs)
                 success = updated_any
@@ -236,7 +236,31 @@ class MT5TradeService:
         mt5_comment: str,
         default_lot: float,
         logs: list[RuntimeLogEvent],
-    ) -> None:
+    ) -> bool:
+        matching_positions = [
+            position
+            for position in (mt5.positions_get() or [])
+            if self._comment_matches(getattr(position, "comment", ""), signal.comment, mt5_comment)
+        ]
+        matching_orders = [
+            order
+            for order in (mt5.orders_get() or [])
+            if self._comment_matches(getattr(order, "comment", ""), signal.comment, mt5_comment)
+        ]
+        if matching_positions or matching_orders:
+            logs.append(
+                self._log(
+                    "warning",
+                    tr(
+                        "signal.mt5_duplicate_comment",
+                        comment=signal.comment,
+                        positions=len(matching_positions),
+                        orders=len(matching_orders),
+                    ),
+                )
+            )
+            return False
+
         tick = mt5.symbol_info_tick(signal.symbol)
         if tick is None:
             raise MT5TradeServiceError(tr("signal.mt5_tick_unavailable", symbol=signal.symbol))
@@ -286,6 +310,7 @@ class MT5TradeService:
                 ),
             )
         )
+        return True
 
     def _update_signal(self, mt5, signal: ParsedSignal, mt5_comment: str, logs: list[RuntimeLogEvent]) -> bool:
         updated_any = False

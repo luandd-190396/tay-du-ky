@@ -24,7 +24,7 @@ class FakeMT5:
     TRADE_RETCODE_NO_CHANGES = 10025
     TRADE_RETCODE_INVALID_FILL = 10030
 
-    def __init__(self, volume: float = 0.10) -> None:
+    def __init__(self, volume: float = 0.10, orders=None) -> None:
         self.position = SimpleNamespace(
             ticket=123,
             symbol="EURUSD",
@@ -33,9 +33,13 @@ class FakeMT5:
             comment="abc123",
         )
         self.requests: list[dict[str, object]] = []
+        self.orders = list(orders or [])
 
     def positions_get(self):
         return [self.position]
+
+    def orders_get(self):
+        return self.orders
 
     def symbol_info(self, _symbol: str):
         return SimpleNamespace(volume_step=0.01, volume_min=0.01, filling_mode=self.ORDER_FILLING_RETURN)
@@ -161,6 +165,50 @@ class PartialCloseTests(unittest.TestCase):
         self.assertEqual(len(mt5.requests), 2)
         self.assertEqual(mt5.requests[0]["type_filling"], mt5.ORDER_FILLING_RETURN)
         self.assertEqual(mt5.requests[1]["type_filling"], mt5.ORDER_FILLING_FOK)
+
+    def test_open_skips_existing_position_with_same_comment(self) -> None:
+        signal = SignalParser.parse(
+            source="test",
+            message_id=4,
+            received_at=datetime.now().astimezone(),
+            text=(
+                "Symbol: EURUSD\n"
+                "Type: BUY\n"
+                "SL: 1.09\n"
+                "TP: 1.12\n"
+                "Comment: abc123"
+            ),
+        )
+        mt5 = FakeMT5()
+        logs = []
+
+        opened = self.service._open_signal(mt5, signal, "abc123", 0.01, logs)
+
+        self.assertFalse(opened)
+        self.assertEqual(mt5.requests, [])
+        self.assertEqual(logs[0].level, "warning")
+
+    def test_open_skips_existing_pending_order_with_alias_comment(self) -> None:
+        signal = SignalParser.parse(
+            source="test",
+            message_id=5,
+            received_at=datetime.now().astimezone(),
+            text=(
+                "Symbol: EURUSD\n"
+                "Type: SELL LIMIT\n"
+                "Price: 1.12\n"
+                "SL: 1.13\n"
+                "TP: 1.09\n"
+                "Comment: long-original-comment"
+            ),
+        )
+        mt5 = FakeMT5(orders=[SimpleNamespace(comment="TDK-alias")])
+        mt5.position.comment = "different-comment"
+
+        opened = self.service._open_signal(mt5, signal, "TDK-alias", 0.01, [])
+
+        self.assertFalse(opened)
+        self.assertEqual(mt5.requests, [])
 
 
 if __name__ == "__main__":

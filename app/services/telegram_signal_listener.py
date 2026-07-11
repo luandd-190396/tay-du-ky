@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import threading
+from types import SimpleNamespace
 from datetime import datetime
 from pathlib import Path
 from queue import Empty, Queue
@@ -20,6 +21,9 @@ from app.services.signal_parser import SignalParseError, SignalParser
 
 
 class TelegramSignalListenerService:
+    POLL_INTERVAL_SECONDS = 3
+    POLL_MESSAGE_LIMIT = 20
+
     def __init__(self, settings: AppSettings, phone: str) -> None:
         self.settings = settings
         self.phone = phone.strip()
@@ -103,23 +107,23 @@ class TelegramSignalListenerService:
                 self._push_state(False, tr("signal.session_unauthorized"))
                 return
 
-            self._push_log(
-                "success",
-                tr(
-                    "signal.listener_started",
-                    channel_id=source_configs[0].channel_id,
-                    topic_id=source_configs[0].topic_id or "-",
-                ),
-            )
-            self._push_log("info", tr("signal.listener_new_only"))
-            self._push_state(True, tr("signal.listener_connected"))
+            source_count = len({config.channel_id for config in source_configs})
+            self._push_log("success", tr("signal.listener_started_count", count=source_count))
+            self._push_state(True, "")
 
-            @client.on(events.NewMessage())
-            async def handle_message(event) -> None:
+            processed_messages: set[tuple[int, int]] = set()
+            last_message_ids: dict[int, int] = {}
+
+            async def process_message(event) -> None:
                 matched_config = self._find_matching_source(source_configs, event)
                 if matched_config is None:
                     return
                 message = event.message
+                message_key = (matched_config.channel_id, int(message.id))
+                if message_key in processed_messages:
+                    return
+                processed_messages.add(message_key)
+
                 message_text = message.message or ""
                 try:
                     signal = SignalParser.parse(
@@ -138,7 +142,37 @@ class TelegramSignalListenerService:
                     tr("signal.received", symbol=signal.symbol, signal_type=signal.action.upper(), comment=signal.comment),
                 )
 
-            await self._disconnect_event.wait()
+            @client.on(events.NewMessage())
+            async def handle_message(event) -> None:
+                await process_message(event)
+
+            channel_entities: dict[int, object] = {}
+            for channel_id in {config.channel_id for config in source_configs}:
+                entity = await client.get_entity(channel_id)
+                channel_entities[channel_id] = entity
+                latest_messages = await client.get_messages(entity, limit=1)
+                if latest_messages:
+                    last_message_ids[channel_id] = int(latest_messages[0].id)
+
+            while not self._disconnect_event.is_set():
+                try:
+                    await asyncio.wait_for(
+                        self._disconnect_event.wait(),
+                        timeout=self.POLL_INTERVAL_SECONDS,
+                    )
+                    continue
+                except asyncio.TimeoutError:
+                    pass
+
+                for channel_id, entity in channel_entities.items():
+                    messages = await client.get_messages(
+                        entity,
+                        limit=self.POLL_MESSAGE_LIMIT,
+                        min_id=last_message_ids.get(channel_id, 0),
+                    )
+                    for message in sorted(messages, key=lambda item: int(item.id)):
+                        last_message_ids[channel_id] = max(last_message_ids.get(channel_id, 0), int(message.id))
+                        await process_message(SimpleNamespace(chat_id=channel_id, chat=entity, message=message))
         except Exception as exc:
             self._push_log("error", tr("signal.listener_failed", error=exc))
             self._push_state(False, tr("signal.listener_failed", error=exc))
@@ -153,7 +187,7 @@ class TelegramSignalListenerService:
             self._push_state(False, tr("signal.listener_stopped"))
 
     def _load_source_configs(self) -> list[TelegramSourceConfig]:
-        sources = self.source_config_service.list_enabled_sources()
+        sources = self.source_config_service.list_sources()
         if sources:
             return sources
 
@@ -178,6 +212,17 @@ class TelegramSignalListenerService:
             if not self._matches_topic(message, config.topic_id):
                 continue
             return config
+        return None
+
+    @classmethod
+    def _configured_channel_id(
+        cls,
+        source_configs: list[TelegramSourceConfig],
+        event,
+    ) -> int | None:
+        for config in source_configs:
+            if cls._matches_chat(event, config.channel_id):
+                return config.channel_id
         return None
 
     @staticmethod
@@ -276,7 +321,7 @@ class TelegramSignalListenerService:
         )
 
     def _build_session_path(self, phone: str) -> Path:
-        safe_phone = "".join(char for char in phone if char.isdigit() or char == "+").replace("+", "plus_")
+        safe_phone = "".join(char for char in phone if char.isdigit())
         safe_phone = safe_phone or "telegram_session"
         return self.settings.sessions_dir / safe_phone
 

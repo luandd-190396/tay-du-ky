@@ -8,3 +8,8 @@ __pycache__/
 data/sessions/*.session
 data/sessions/*.session-journal
 credentials/*.json
+app/config/embedded_config.py
+images/app.ico
+build/
+dist/
+*.spec

@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from datetime import datetime
 
+from app.i18n import tr
 from app.services.signal_models import ParsedSignal
 
 
@@ -20,11 +21,11 @@ class SignalParser:
         comment = fields.get("comment", "").strip()
 
         if not symbol:
-            raise SignalParseError("Missing Symbol")
+            raise SignalParseError(tr("signal.parse_missing_symbol"))
         if not type_value:
-            raise SignalParseError("Missing Type")
+            raise SignalParseError(tr("signal.parse_missing_type"))
         if not comment:
-            raise SignalParseError("Missing Comment")
+            raise SignalParseError(tr("signal.parse_missing_comment"))
 
         action, order_side, order_kind = SignalParser._parse_type(type_value)
         price = SignalParser._parse_optional_float(fields.get("price"))
@@ -34,12 +35,12 @@ class SignalParser:
         remaining_volume = SignalParser._parse_optional_float(fields.get("remainingvolume"))
 
         if action == "open" and order_kind == "limit" and price is None:
-            raise SignalParseError("Missing Price for LIMIT order")
+            raise SignalParseError(tr("signal.parse_missing_price_limit"))
         if action == "partial_close":
             if closed_volume is None or closed_volume <= 0:
-                raise SignalParseError("ClosedVolume must be greater than 0 for PARTIAL CLOSE")
+                raise SignalParseError(tr("signal.parse_invalid_closed_volume"))
             if remaining_volume is None or remaining_volume < 0:
-                raise SignalParseError("RemainingVolume must be 0 or greater for PARTIAL CLOSE")
+                raise SignalParseError(tr("signal.parse_invalid_remaining_volume"))
 
         return ParsedSignal(
             source=source,
@@ -73,7 +74,7 @@ class SignalParser:
     def _parse_type(type_value: str) -> tuple[str, str, str]:
         tokens = [token for token in type_value.split() if token]
         if not tokens:
-            raise SignalParseError("Invalid Type")
+            raise SignalParseError(tr("signal.parse_invalid_type"))
 
         if tokens[0] == "UPDATE" and len(tokens) >= 2:
             return "update", SignalParser._normalize_side(tokens[1]), "unknown"
@@ -84,13 +85,13 @@ class SignalParser:
         if tokens[0] in {"BUY", "SELL"}:
             order_kind = "limit" if len(tokens) >= 2 and tokens[1] == "LIMIT" else "market"
             return "open", SignalParser._normalize_side(tokens[0]), order_kind
-        raise SignalParseError(f"Unsupported Type: {type_value}")
+        raise SignalParseError(tr("signal.parse_unsupported_type", type_value=type_value))
 
     @staticmethod
     def _normalize_side(side: str) -> str:
         side = side.strip().upper()
         if side not in {"BUY", "SELL"}:
-            raise SignalParseError(f"Unsupported side: {side}")
+            raise SignalParseError(tr("signal.parse_unsupported_side", side=side))
         return side.lower()
 
     @staticmethod
@@ -101,7 +102,7 @@ class SignalParser:
         try:
             parsed = float(normalized)
         except ValueError as exc:
-            raise SignalParseError(f"Invalid numeric value: {value}") from exc
+            raise SignalParseError(tr("signal.parse_invalid_numeric", value=value)) from exc
         if not math.isfinite(parsed):
-            raise SignalParseError(f"Invalid numeric value: {value}")
+            raise SignalParseError(tr("signal.parse_invalid_numeric", value=value))
         return parsed

@@ -207,6 +207,41 @@ class TelegramAuthService:
         finally:
             self._shutdown_event_loop()
 
+    @staticmethod
+    def delete_local_session(sessions_dir: Path, phone: str) -> int:
+        """Delete the local Telethon session files for one phone number."""
+        if not str(phone or "").strip():
+            raise TelegramAuthError(tr("service.no_saved_phone"))
+        safe_phones = TelegramAuthService._safe_phone_variants(phone)
+        candidates: set[Path] = set()
+        for safe_phone in safe_phones:
+            base_session_path = sessions_dir / safe_phone
+            candidates.update(
+                Path(f"{base_session_path}{suffix}")
+                for suffix in (".session", ".session-wal", ".session-shm", ".session-journal")
+            )
+
+        runtime_dir = sessions_dir / "runtime"
+        if runtime_dir.exists():
+            for safe_phone in safe_phones:
+                candidates.update(runtime_dir.glob(f"{safe_phone}_runtime_*.session*"))
+                candidates.update(runtime_dir.glob(f"{safe_phone}_dialogs_*.session*"))
+
+        deleted = 0
+        errors: list[str] = []
+        for candidate in candidates:
+            if not candidate.is_file():
+                continue
+            try:
+                candidate.unlink()
+                deleted += 1
+            except OSError as exc:
+                errors.append(f"{candidate.name}: {exc}")
+
+        if errors:
+            raise TelegramAuthError(tr("service.logout_delete_failed", error="; ".join(errors)))
+        return deleted
+
     def _ensure_event_loop(self) -> asyncio.AbstractEventLoop:
         current_thread_id = threading.get_ident()
         if (
@@ -255,9 +290,18 @@ class TelegramAuthService:
         return self._client
 
     def _build_session_path(self, phone: str) -> Path:
-        safe_phone = "".join(char for char in phone if char.isdigit() or char == "+").replace("+", "plus_")
-        safe_phone = safe_phone or "telegram_session"
-        return self.sessions_dir / safe_phone
+        return self.sessions_dir / self._safe_phone(phone)
+
+    @staticmethod
+    def _safe_phone(phone: str) -> str:
+        safe_phone = "".join(char for char in phone if char.isdigit())
+        return safe_phone or "telegram_session"
+
+    @staticmethod
+    def _safe_phone_variants(phone: str) -> set[str]:
+        digits = TelegramAuthService._safe_phone(phone)
+        legacy = "".join(char for char in phone if char.isdigit() or char == "+").replace("+", "plus_")
+        return {digits, legacy or "telegram_session", f"plus_{digits}"}
 
     @staticmethod
     def _map_user(user: User) -> AuthenticatedUser:

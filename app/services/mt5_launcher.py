@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from time import monotonic, sleep
 
 from app.i18n import tr
 
@@ -12,6 +13,8 @@ class MT5LauncherError(Exception):
 
 class MT5LauncherService:
     VALID_EXECUTABLES = {"terminal.exe", "terminal64.exe"}
+    READY_TIMEOUT_SECONDS = 30
+    READY_POLL_SECONDS = 0.4
 
     def validate_terminal_path(self, terminal_path: str) -> Path:
         candidate = Path(terminal_path).expanduser()
@@ -41,4 +44,34 @@ class MT5LauncherService:
         except OSError as exc:
             raise MT5LauncherError(tr("mt5.open_failed", error=exc)) from exc
 
+        self._wait_until_account_ready(candidate)
         return candidate
+
+    def _wait_until_account_ready(self, terminal_path: Path) -> None:
+        try:
+            import MetaTrader5 as mt5
+        except ImportError:
+            # Launching still works without the Python package; dashboard will
+            # report the missing integration separately.
+            sleep(1.5)
+            return
+
+        deadline = monotonic() + self.READY_TIMEOUT_SECONDS
+        initialized = False
+        last_error: object = ""
+        try:
+            while monotonic() < deadline:
+                if not initialized:
+                    initialized = bool(mt5.initialize(path=str(terminal_path)))
+                    if not initialized:
+                        last_error = mt5.last_error()
+                if initialized and mt5.account_info() is not None:
+                    return
+                sleep(self.READY_POLL_SECONDS)
+        finally:
+            if initialized:
+                mt5.shutdown()
+
+        if initialized:
+            raise MT5LauncherError(tr("mt5.account_login_required"))
+        raise MT5LauncherError(tr("mt5.ready_timeout", error=last_error or "timeout"))

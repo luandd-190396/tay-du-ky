@@ -312,3 +312,310 @@
 [2026-07-10 17:00:24] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
 [2026-07-10 17:00:24] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
 [2026-07-10 17:00:24] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 17:45:45] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
+[2026-07-10 17:45:45] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
+[2026-07-10 17:45:45] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 17:46:27] [INFO] Đã nhận tín hiệu PARTIAL_CLOSE cho XAUUSD với comment DuongTang-2171257591.
+[2026-07-10 17:46:28] [SUCCESS] [copy] signal.mt5_position_partial_closed
+[2026-07-10 17:46:28] [ERROR] signal.multi_account_failed
+[2026-07-10 17:46:28] [WARNING] signal.multi_summary
+[2026-07-10 18:07:26] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
+[2026-07-10 18:07:26] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
+[2026-07-10 18:07:27] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 18:07:40] [INFO] Đã nhận tín hiệu PARTIAL_CLOSE cho XAUUSD với comment DuongTang-2171257591.
+[2026-07-10 18:07:42] [ERROR] MT5 account copy thất bại: Không thể chọn symbol XAUUSD trong MT5.
+[2026-07-10 18:07:42] [SUCCESS] [pilot] Đã đóng một phần vị thế #3449301209 (40, volume 0.02, còn lại 0.03) theo comment DuongTang-2171257591.
+[2026-07-10 18:07:42] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:08:07] [INFO] Đã nhận tín hiệu PARTIAL_CLOSE cho XAUUSD với comment DuongTang-2171257591.
+[2026-07-10 18:08:09] [ERROR] MT5 account copy thất bại: Không thể chọn symbol XAUUSD trong MT5.
+[2026-07-10 18:08:09] [SUCCESS] [pilot] Đã đóng một phần vị thế #3449301209 (33.33, volume 0.01, còn lại 0.02) theo comment DuongTang-2171257591.
+[2026-07-10 18:08:09] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:09:11] [INFO] Đã nhận tín hiệu PARTIAL_CLOSE cho XAUUSD với comment DuongTang-2171257591.
+[2026-07-10 18:09:12] [SUCCESS] [copy] Đã đóng một phần vị thế #3449301209 (50, volume 0.01, còn lại 0.01) theo comment DuongTang-2171257591.
+[2026-07-10 18:09:13] [SUCCESS] [pilot] Đã đóng một phần vị thế #3449301244 (50, volume 0.01, còn lại 0.02) theo comment DuongTang-2171257591.
+[2026-07-10 18:09:13] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 18:09:41] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment DuongTang-2171257591.
+[2026-07-10 18:09:43] [SUCCESS] [copy] Đã đóng vị thế #3449301244 theo comment DuongTang-2171257591.
+[2026-07-10 18:09:43] [ERROR] MT5 account pilot thất bại: Không thể chọn symbol XAUUSD trong MT5.
+[2026-07-10 18:09:43] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:13:21] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSDM với comment DiemVuongDiaPhu-3449502315.
+[2026-07-10 18:13:22] [WARNING] [copy] Không tìm thấy order/vị thế MT5 nào khớp comment DiemVuongDiaPhu-3449502315.
+[2026-07-10 18:13:22] [ERROR] MT5 account pilot thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 18:13:22] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 18:32:01] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment NhuLaiPhatTo-2172175975.
+[2026-07-10 18:32:01] [ERROR] MT5 account copy thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 18:32:01] [WARNING] [pilot] Không tìm thấy order/vị thế MT5 nào khớp comment NhuLaiPhatTo-2172175975.
+[2026-07-10 18:32:01] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 18:32:01] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:32:02] [ERROR] MT5 account copy thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 18:32:02] [SUCCESS] [pilot] Đã mở lệnh MT5 cho XAUUSDm (BUY) với comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:32:02] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:39:21] [INFO] Đã nhận tín hiệu OPEN cho XAUUSDM với comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 18:39:22] [SUCCESS] [copy] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 18:39:22] [ERROR] MT5 account pilot thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 18:39:22] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:42:20] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment NhuLaiPhatTo-2170735131.
+[2026-07-10 18:42:20] [WARNING] [copy] Không tìm thấy order/vị thế MT5 nào khớp comment NhuLaiPhatTo-2170735131.
+[2026-07-10 18:42:20] [ERROR] MT5 account pilot thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 18:42:20] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 18:43:38] [INFO] Đã nhận tín hiệu UPDATE cho XAUUSD với comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:43:38] [ERROR] MT5 account copy thất bại: Không thể chọn symbol XAUUSD trong MT5.
+[2026-07-10 18:43:38] [WARNING] [pilot] Không tìm thấy order/vị thế MT5 nào khớp comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:43:38] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 18:44:32] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:44:33] [SUCCESS] [copy] Đã đóng vị thế #3449637366 theo comment NhuLaiPhatTo-2172370587.
+[2026-07-10 18:44:33] [ERROR] MT5 account pilot thất bại: Không thể chọn symbol XAUUSD trong MT5.
+[2026-07-10 18:44:33] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 18:59:27] [INFO] Đã nhận tín hiệu UPDATE cho XAUUSDM với comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 18:59:28] [WARNING] [copy] Không tìm thấy order/vị thế MT5 nào khớp comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 18:59:28] [ERROR] MT5 account pilot thất bại: Không thể chọn symbol XAUUSDM trong MT5.
+[2026-07-10 18:59:28] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 19:06:52] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment NhuLaiPhatTo-2172474392.
+[2026-07-10 19:06:53] [ERROR] MT5 account copy thất bại: UNIQUE constraint failed: comment_aliases.original_comment
+[2026-07-10 19:06:53] [SUCCESS] [pilot] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment NhuLaiPhatTo-2172474392.
+[2026-07-10 19:06:53] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 19:09:54] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
+[2026-07-10 19:09:54] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
+[2026-07-10 19:09:55] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 19:13:48] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSDM với comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 19:13:49] [WARNING] [copy (#415849348)] Không tìm thấy order/vị thế MT5 nào khớp comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 19:13:49] [WARNING] [pilot (#415975452)] Không tìm thấy order/vị thế MT5 nào khớp comment DiemVuongDiaPhu-3449682022.
+[2026-07-10 19:13:49] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 2, thất bại 0.
+[2026-07-10 19:13:58] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment NhuLaiPhatTo-2172474392.
+[2026-07-10 19:13:58] [WARNING] [copy (#415849348)] Không tìm thấy order/vị thế MT5 nào khớp comment NhuLaiPhatTo-2172474392.
+[2026-07-10 19:13:58] [WARNING] [pilot (#415975452)] Không tìm thấy order/vị thế MT5 nào khớp comment NhuLaiPhatTo-2172474392.
+[2026-07-10 19:13:59] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 2, thất bại 0.
+[2026-07-10 19:19:17] [INFO] Đã nhận tín hiệu OPEN cho XAUUSDM với comment DiemVuongDiaPhu-3449944127.
+[2026-07-10 19:19:18] [SUCCESS] [copy (#415849348)] Đã mở lệnh MT5 cho XAUUSDm (BUY) với comment DiemVuongDiaPhu-3449944127.
+[2026-07-10 19:19:18] [SUCCESS] [pilot (#415975452)] Đã mở lệnh MT5 cho XAUUSDm (BUY) với comment DiemVuongDiaPhu-3449944127.
+[2026-07-10 19:19:19] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 19:34:46] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
+[2026-07-10 19:34:46] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
+[2026-07-10 19:34:47] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 19:34:47] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:48] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:48] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:49] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:50] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:52] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:52] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:53] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:54] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:56] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:56] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:57] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:34:58] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:00] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:01] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:01] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:02] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:03] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:05] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:05] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:06] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:07] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:09] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:09] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:10] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:11] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:13] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:14] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:14] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:15] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:17] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:18] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:18] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:19] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:20] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:22] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:22] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:23] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:24] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:26] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:27] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:27] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:28] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:30] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:31] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:31] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:32] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:33] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:35] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:35] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:36] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:37] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:39] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:40] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:40] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:41] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:43] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:44] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:44] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:45] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:47] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:48] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:48] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:49] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:50] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:52] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:53] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:53] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:54] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:56] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:57] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:57] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:35:58] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:00] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:01] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:01] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:02] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:04] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:05] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:06] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:06] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:07] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:09] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:10] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:10] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:11] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:13] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:14] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:14] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:15] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:17] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:18] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:19] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:19] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:20] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:22] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:23] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:23] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:24] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:26] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:27] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:27] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:28] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:30] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:30] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSDM với comment DiemVuongDiaPhu-3449944127.
+[2026-07-10 19:36:31] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:32] [ERROR] Tài khoản MT5 copy xử lý thất bại: Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:32] [WARNING] [pilot (#415975452)] Không tìm thấy order/vị thế MT5 nào khớp comment DiemVuongDiaPhu-3449944127.
+[2026-07-10 19:36:32] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 1, thất bại 1.
+[2026-07-10 19:36:32] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:34] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:35] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:36] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:36] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:38] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:39] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:40] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:40] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:42] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:43] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:44] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:45] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:46] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:47] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:48] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:49] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:49] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:51] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:52] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:53] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:53] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:55] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:56] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:57] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:58] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:36:59] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:00] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:01] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:02] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:03] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:04] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:05] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:06] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:07] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:08] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:09] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:10] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:11] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:12] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:13] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:14] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:15] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:15] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:17] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:18] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:19] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:20] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:21] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:22] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:23] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:24] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:25] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:26] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:27] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:28] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:28] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:30] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:31] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:32] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:33] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:37:34] [WARNING] Không thể kết nối MT5 Python API: -6: Terminal: Authorization failed
+[2026-07-10 19:38:43] [ERROR] Session Telegram hiện tại chưa được xác thực để nghe channel.
+[2026-07-10 19:38:43] [WARNING] Session Telegram hiện tại chưa được xác thực để nghe channel.
+[2026-07-10 19:38:43] [INFO] Đã dừng listener Telegram.
+[2026-07-10 19:38:43] [WARNING] Đã dừng listener Telegram.
+[2026-07-10 19:38:54] [INFO] Đang bật
+[2026-07-10 19:38:55] [ERROR] Session Telegram hiện tại chưa được xác thực để nghe channel.
+[2026-07-10 19:38:55] [WARNING] Session Telegram hiện tại chưa được xác thực để nghe channel.
+[2026-07-10 19:38:55] [INFO] Đã dừng listener Telegram.
+[2026-07-10 19:38:55] [WARNING] Đã dừng listener Telegram.
+[2026-07-10 19:42:42] [SUCCESS] Đã bắt đầu lắng nghe tín hiệu từ channel -1004295643148, topic 2.
+[2026-07-10 19:42:42] [INFO] Listener chỉ nhận tin nhắn mới sau khi dashboard đã kết nối, không tự đọc lại tin cũ.
+[2026-07-10 19:42:42] [INFO] Đã kết nối listener Telegram.
+[2026-07-10 19:51:05] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 19:59:14] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 19:59:26] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 19:59:29] [ERROR] Tài khoản MT5 copy xử lý thất bại: MT5 đang tắt quyền giao dịch từ terminal. Hãy bật Algo Trading / cho phép giao dịch trong MT5.
+[2026-07-10 19:59:28] [SUCCESS] [pilot (#415975452)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 19:59:29] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 1, bỏ qua 0, thất bại 1.
+[2026-07-10 20:00:11] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:00:11] [SUCCESS] [copy (#415849348)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:00:11] [SUCCESS] [pilot (#415975452)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:00:12] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:00:29] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:00:30] [SUCCESS] [copy (#415849348)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:00:30] [SUCCESS] [pilot (#415975452)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:00:31] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:02:09] [INFO] Đã nhận tín hiệu PARTIAL_CLOSE cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:02:10] [SUCCESS] [copy (#415849348)] Đã đóng một phần vị thế #3450211571 (40, volume 0.02, còn lại 0.03) theo comment DuongTang-2171257590.
+[2026-07-10 20:02:10] [SUCCESS] [pilot (#415975452)] Đã đóng một phần vị thế #3450211572 (40, volume 0.01, còn lại 0.03) theo comment DuongTang-2171257590.
+[2026-07-10 20:02:11] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:02:38] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:02:39] [SUCCESS] [copy (#415849348)] Đã đóng vị thế #3450211571 theo comment DuongTang-2171257590.
+[2026-07-10 20:02:40] [SUCCESS] [pilot (#415975452)] Đã đóng vị thế #3450211572 theo comment DuongTang-2171257590.
+[2026-07-10 20:02:40] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:05:33] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 20:05:45] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:05:47] [SUCCESS] [copy (#415849348)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:05:47] [SUCCESS] [pilot (#415975452)] Đã mở lệnh MT5 cho XAUUSDm (SELL) với comment DuongTang-2171257590.
+[2026-07-10 20:05:47] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:05:59] [INFO] Đã nhận tín hiệu OPEN cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:05:59] [WARNING] [copy (#415849348)] Bỏ qua mở lệnh vì đã có 0 vị thế và 1 lệnh chờ với comment DuongTang-2171257590.
+[2026-07-10 20:05:59] [WARNING] [pilot (#415975452)] Bỏ qua mở lệnh vì đã có 0 vị thế và 1 lệnh chờ với comment DuongTang-2171257590.
+[2026-07-10 20:06:00] [WARNING] Đã xử lý signal trên nhiều MT5: thành công 0, bỏ qua 2, thất bại 0.
+[2026-07-10 20:06:21] [INFO] Đã nhận tín hiệu CLOSE cho XAUUSD với comment DuongTang-2171257590.
+[2026-07-10 20:06:22] [SUCCESS] [copy (#415849348)] Đã xóa pending order #3450249172 theo comment DuongTang-2171257590.
+[2026-07-10 20:06:21] [SUCCESS] [pilot (#415975452)] Đã xóa pending order #3450249189 theo comment DuongTang-2171257590.
+[2026-07-10 20:06:22] [SUCCESS] Đã xử lý signal trên nhiều MT5: thành công 2, bỏ qua 0, thất bại 0.
+[2026-07-10 20:07:22] [INFO] Đã chuyển sang tài khoản pilot.
+[2026-07-10 20:07:29] [INFO] Đã chuyển sang tài khoản copy.
+[2026-07-10 20:07:32] [WARNING] Đã tắt giao dịch tự động
+[2026-07-10 20:07:32] [INFO] Đã dừng listener Telegram.
+[2026-07-10 20:07:33] [INFO] Đang bật
+[2026-07-10 20:07:34] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 20:17:16] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 20:36:49] [SUCCESS] Đã lắng nghe 1 group/channel.
+[2026-07-10 20:41:29] [SUCCESS] Đã lắng nghe 1 group/channel.

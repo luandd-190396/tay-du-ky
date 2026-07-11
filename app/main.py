@@ -4,10 +4,13 @@ from app.ui.login_window import LoginWindow
 
 def main() -> None:
     settings = AppSettings.load()
-    window = LoginWindow(settings)
-    dashboard_context = window.run()
+    while True:
+        window = LoginWindow(settings)
+        dashboard_context = window.run()
+        if not dashboard_context:
+            return
 
-    if dashboard_context:
         from app.ui.dashboard_window import run_dashboard
 
-        run_dashboard(settings, dashboard_context)
+        if not run_dashboard(settings, dashboard_context):
+            return

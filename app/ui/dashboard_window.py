@@ -3,24 +3,27 @@ from __future__ import annotations
 import calendar
 import sys
 import re
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from queue import Empty, Queue
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
+    QDialog,
     QFileDialog,
     QFrame,
     QGridLayout,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -32,18 +35,20 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from app.config.settings import AppSettings
-from app.i18n import normalize_language, set_language, tr
+from app.i18n import localize_text, normalize_language, set_language, tr
 from app.services.app_state import AppState, AppStateService
 from app.services.google_sheets import GoogleSheetsService, LicenseInfo
 from app.services.mt5_account_service import MT5AccountConfig, MT5AccountService
 from app.services.mt5_launcher import MT5LauncherError, MT5LauncherService
+from app.services.mt5_multi_trade_service import process_account_signal
 from app.services.mt5_trade_service import MT5TradeService, MT5TradeServiceError
 from app.services.runtime_log_file_service import RuntimeLogFileService
 from app.services.signal_models import AccountSnapshot, DailyProfitSnapshot, ListenerStateEvent, ParsedSignal, PositionSnapshot, RuntimeEvent, RuntimeLogEvent, RuntimeSignalEvent, TradeExecutionResult
-from app.services.symbol_mapping_service import SymbolMappingService
+from app.services.symbol_mapping_service import SymbolMapping, SymbolMappingService
 from app.services.system_metrics_service import SystemMetricsService, SystemMetricsSnapshot
 from app.services.telegram_dialogs_service import TelegramDialogItem, TelegramDialogsService
-from app.services.telegram_source_config_service import TelegramSourceConfigService
+from app.services.telegram_auth import TelegramAuthError, TelegramAuthService
+from app.services.telegram_source_config_service import TelegramSourceConfig, TelegramSourceConfigService
 from app.services.telegram_signal_listener import TelegramSignalListenerService
 from app.ui.fluent_icons import fluent_icon, fluent_pixmap
 
@@ -62,6 +67,9 @@ class DashboardWindow(QMainWindow):
         self.mt5_launcher = MT5LauncherService()
         self.license_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="license-watch")
         self.runtime_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="signal-runtime")
+        self.mt5_trade_executor = ProcessPoolExecutor(
+            max_workers=max(1, int(getattr(settings, "mt5_multi_trade_max_workers", 4) or 4)),
+        )
         self.mt5_service = MT5TradeService(settings)
         self.symbol_mapping_service = SymbolMappingService(settings.symbol_mapping_db_path)
         self.telegram_source_config_service = TelegramSourceConfigService(settings.telegram_source_db_path)
@@ -76,6 +84,7 @@ class DashboardWindow(QMainWindow):
         self.license_poll_in_progress = False
         self.mt5_refresh_in_progress = False
         self.license_locked = False
+        self.logout_requested = False
         self.current_license = self._build_license_from_context()
         self.user_mt5_terminal_path = self.app_state.mt5_terminal_path.strip()
         self.user_mt5_default_lot = self.app_state.mt5_default_lot if self.app_state.mt5_default_lot > 0 else self.settings.mt5_default_lot
@@ -155,6 +164,7 @@ class DashboardWindow(QMainWindow):
         self._bootstrap_mt5_accounts()
 
         self.setWindowTitle(tr("app.title_dashboard"))
+        self._apply_window_icon()
         self.resize(1540, 980)
         self.setMinimumSize(1360, 860)
         self.setStyleSheet(
@@ -217,6 +227,19 @@ class DashboardWindow(QMainWindow):
                 color: #d7e2f7;
                 padding: 6px 8px;
                 font-size: 14px;
+            }
+            QPushButton#LogoutButton {
+                background: rgba(255, 92, 92, 0.08);
+                border: 1px solid rgba(255, 112, 112, 0.22);
+                border-radius: 10px;
+                padding: 8px 10px;
+                color: #ff9d9d;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            QPushButton#LogoutButton:hover {
+                background: rgba(255, 92, 92, 0.16);
+                border-color: rgba(255, 130, 130, 0.42);
             }
             QTableWidget {
                 background: transparent;
@@ -289,6 +312,9 @@ class DashboardWindow(QMainWindow):
 
     def _t(self, key: str, **kwargs) -> str:
         return tr(key, **kwargs)
+
+    def _lt(self, text: str) -> str:
+        return localize_text(text)
 
     def _widget_ref(self, attr_name: str):
         widget = getattr(self, attr_name)
@@ -514,8 +540,11 @@ class DashboardWindow(QMainWindow):
     def _build_profile_card(self) -> QWidget:
         card = QFrame()
         card.setObjectName("Card")
-        row = QHBoxLayout(card)
-        row.setContentsMargins(14, 14, 14, 14)
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(14, 14, 14, 14)
+        card_layout.setSpacing(10)
+
+        row = QHBoxLayout()
         row.setSpacing(12)
 
         avatar = QLabel()
@@ -536,10 +565,51 @@ class DashboardWindow(QMainWindow):
         info.addWidget(username)
         info.addWidget(account_id)
         row.addLayout(info, 1)
+        card_layout.addLayout(row)
+
+        logout_button = QPushButton(self._t("dashboard.logout"))
+        logout_button.setObjectName("LogoutButton")
+        logout_button.setIcon(fluent_icon("logout", color="#ff9d9d"))
+        logout_button.setIconSize(QSize(17, 17))
+        logout_button.setCursor(Qt.PointingHandCursor)
+        logout_button.clicked.connect(self._logout_telegram)
+        card_layout.addWidget(logout_button)
         return card
+
+    def _logout_telegram(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            self._t("dashboard.logout_confirm_title"),
+            self._t("dashboard.logout_confirm_message"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        if self.signal_listener is not None:
+            self.signal_listener.stop()
+            self.signal_listener = None
+
+        phone = (self.context.get("telegram_phone") or self.app_state.telegram_phone).strip()
+        try:
+            TelegramAuthService.delete_local_session(self.settings.sessions_dir, phone)
+        except TelegramAuthError as exc:
+            QMessageBox.critical(self, self._t("dashboard.logout_error_title"), str(exc))
+            return
+
+        self._save_app_state(telegram_phone="")
+        self.context["telegram_phone"] = ""
+        self.logout_requested = True
+        self.close()
 
     def _is_admin(self) -> bool:
         return (self.current_license.role or "").strip().lower() == "admin"
+
+    def _apply_window_icon(self) -> None:
+        icon_path = self.settings.app_icon_path
+        if icon_path is not None and icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
 
     def _is_user(self) -> bool:
         return (self.current_license.role or "").strip().lower() == "user"
@@ -743,20 +813,11 @@ class DashboardWindow(QMainWindow):
         accounts: list[MT5AccountConfig],
         signal: ParsedSignal,
     ) -> list[tuple[MT5AccountConfig, TradeExecutionResult | None, str]]:
-        executions: list[tuple[MT5AccountConfig, TradeExecutionResult | None, str]] = []
-        for account in accounts:
-            try:
-                result = self.mt5_service.process_signal(
-                    account.terminal_path,
-                    signal,
-                    SymbolMappingService.account_scope(account.account_key),
-                    account.default_lot,
-                )
-            except Exception as exc:
-                executions.append((account, None, str(exc)))
-            else:
-                executions.append((account, result, ""))
-        return executions
+        futures = [
+            self.mt5_trade_executor.submit(process_account_signal, self.settings, account, signal)
+            for account in accounts
+        ]
+        return [future.result() for future in futures]
 
     def _after_multi_trade_processed(self, message_id: int, future: Future) -> None:
         try:
@@ -771,12 +832,19 @@ class DashboardWindow(QMainWindow):
         failed_count = 0
         successful_status = ""
         for account, result, error in executions:
+            account_label = account.display_name
+            if result is not None and result.account is not None:
+                account_label = f"{account.display_name} (#{result.account.login})"
             if result is None:
                 failed_count += 1
                 self._append_log(
                     self._make_log(
                         "error",
-                        self._t("signal.multi_account_failed", account=account.display_name, error=error),
+                        self._t(
+                            "signal.multi_account_failed",
+                            account=account_label,
+                            error=self._lt(error),
+                        ),
                     )
                 )
                 continue
@@ -786,7 +854,7 @@ class DashboardWindow(QMainWindow):
                     RuntimeLogEvent(
                         timestamp=log_event.timestamp,
                         level=log_event.level,
-                        message=f"[{account.display_name}] {log_event.message}",
+                        message=f"[{account_label}] {log_event.message}",
                     )
                 )
 
@@ -871,8 +939,6 @@ class DashboardWindow(QMainWindow):
     def _handle_listener_state(self, payload: ListenerStateEvent) -> None:
         self.auto_trading_enabled = payload.connected
         self._update_auto_trading_chip()
-        if payload.message:
-            self._append_log(self._make_log("info" if payload.connected else "warning", payload.message))
 
     def _refresh_mt5_state(self) -> None:
         if self.mt5_refresh_in_progress or self.license_locked:
@@ -959,9 +1025,16 @@ class DashboardWindow(QMainWindow):
         try:
             future.result()
             self.last_balance_sync_date = sync_date
-            self._append_log(self._make_log("info", f"Da dong bo Balance len Google Sheet: {balance_value:,.2f}"))
+            self._append_log(
+                self._make_log(
+                    "info",
+                    self._t("dashboard.balance_sync_success", balance=f"{balance_value:,.2f}"),
+                )
+            )
         except Exception as exc:
-            self._append_log(self._make_log("warning", f"Khong the dong bo Balance len Google Sheet: {exc}"))
+            self._append_log(
+                self._make_log("warning", self._t("dashboard.balance_sync_failed", error=exc))
+            )
 
     def _build_content(self) -> QWidget:
         if self.current_view == "settings":
@@ -1155,7 +1228,11 @@ class DashboardWindow(QMainWindow):
         return card
 
     def _daily_pl_month_text(self) -> str:
-        return f"Tháng {self.daily_pl_month:02d} / {self.daily_pl_year}"
+        return self._t(
+            "dashboard.daily_pl_month_label",
+            month=self.daily_pl_month,
+            year=self.daily_pl_year,
+        )
 
     def _shift_daily_pl_month(self, delta: int) -> None:
         month_index = self.daily_pl_year * 12 + (self.daily_pl_month - 1) + delta
@@ -1516,7 +1593,272 @@ class DashboardWindow(QMainWindow):
             events.append(RuntimeLogEvent(timestamp=parsed_time, level=level.lower(), message=message))
         return events
 
+    def _management_dialog(self, title: str, width: int = 520) -> tuple[QDialog, QVBoxLayout]:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setModal(True)
+        dialog.setMinimumWidth(width)
+        dialog.setStyleSheet(
+            "QDialog { background: #0b1422; color: #eaf1ff; }"
+            "QLabel { color: #dce7f8; background: transparent; }"
+            "QLineEdit, QComboBox { background: #111d2d; border: 1px solid rgba(255,255,255,0.12); "
+            "border-radius: 10px; padding: 10px 12px; color: #f3f7ff; font-size: 13px; }"
+            "QComboBox QAbstractItemView { background: #111d2d; color: #eaf1ff; selection-background-color: #1b56d8; }"
+            "QPushButton { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); "
+            "border-radius: 10px; padding: 9px 14px; color: #eaf1ff; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(255,255,255,0.11); }"
+            "QPushButton#PrimaryDialogButton { background: #1b56d8; border-color: #3d78f0; color: #ffffff; }"
+        )
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(12)
+        return dialog, layout
+
+    def _dialog_field(self, layout: QVBoxLayout, label_text: str, value: str = "", placeholder: str = "") -> QLineEdit:
+        label = QLabel(label_text)
+        label.setObjectName("Caption")
+        field = QLineEdit(value)
+        field.setPlaceholderText(placeholder)
+        layout.addWidget(label)
+        layout.addWidget(field)
+        return field
+
+    def _dialog_actions(self, layout: QVBoxLayout, dialog: QDialog, save_text: str) -> QPushButton:
+        row = QHBoxLayout()
+        row.addStretch(1)
+        cancel = QPushButton(self._t("common.cancel"))
+        cancel.clicked.connect(dialog.reject)
+        save = QPushButton(save_text)
+        save.setObjectName("PrimaryDialogButton")
+        row.addWidget(cancel)
+        row.addWidget(save)
+        layout.addLayout(row)
+        return save
+
+    def _table_action_widget(self, on_edit, on_delete) -> QWidget:
+        container = QWidget()
+        row = QHBoxLayout(container)
+        row.setContentsMargins(4, 3, 4, 3)
+        row.setSpacing(6)
+        edit = QPushButton(self._t("common.edit"))
+        edit.setFixedWidth(68)
+        edit.setCursor(Qt.PointingHandCursor)
+        edit.setStyleSheet(
+            "QPushButton { background: rgba(77,167,255,0.12); border: 1px solid rgba(77,167,255,0.30); "
+            "border-radius: 8px; padding: 6px 10px; color: #72b8ff; font-size: 11px; font-weight: 700; }"
+        )
+        edit.clicked.connect(on_edit)
+        delete = QPushButton(self._t("common.delete"))
+        delete.setFixedWidth(68)
+        delete.setCursor(Qt.PointingHandCursor)
+        delete.setStyleSheet(
+            "QPushButton { background: rgba(255,93,93,0.10); border: 1px solid rgba(255,93,93,0.28); "
+            "border-radius: 8px; padding: 6px 10px; color: #ff8b8b; font-size: 11px; font-weight: 700; }"
+        )
+        delete.clicked.connect(on_delete)
+        row.addWidget(edit)
+        row.addWidget(delete)
+        row.setAlignment(Qt.AlignCenter)
+        return container
+
+    def _mt5_account_action_widget(self, account: MT5AccountConfig) -> QWidget:
+        container = QWidget()
+        row = QHBoxLayout(container)
+        row.setContentsMargins(4, 3, 4, 3)
+        row.setSpacing(5)
+        actions = [
+            (self._t("dashboard.mt5_accounts_open_short"), "#72b8ff", lambda: self._launch_mt5_account(account)),
+            (self._t("dashboard.mt5_accounts_active_short"), "#66df8b", lambda: self._set_mt5_account_active(account)),
+            (self._t("common.edit"), "#72b8ff", lambda: self._open_mt5_account_dialog(account)),
+            (self._t("common.delete"), "#ff8b8b", lambda: self._delete_mt5_account(account)),
+        ]
+        for text, color, callback in actions:
+            button = QPushButton(text)
+            button.setFixedWidth(62)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setStyleSheet(
+                f"QPushButton {{ background: rgba(77,167,255,0.08); border: 1px solid {color}; "
+                f"border-radius: 8px; padding: 6px 7px; color: {color}; font-size: 10px; font-weight: 700; }}"
+            )
+            button.clicked.connect(lambda _checked=False, handler=callback: handler())
+            row.addWidget(button)
+        row.setAlignment(Qt.AlignCenter)
+        return container
+
+    @staticmethod
+    def _centered_cell_widget(widget: QWidget) -> QWidget:
+        container = QWidget()
+        row = QHBoxLayout(container)
+        row.setContentsMargins(4, 2, 4, 2)
+        row.addStretch(1)
+        row.addWidget(widget)
+        row.addStretch(1)
+        return container
+
+    def _configure_management_table(
+        self,
+        table: QTableWidget,
+        *,
+        stretch_columns: tuple[int, ...],
+        fixed_widths: dict[int, int],
+    ) -> None:
+        header = table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setMinimumSectionSize(58)
+        header.setFixedHeight(42)
+        for column in range(table.columnCount()):
+            if column in stretch_columns:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+            elif column in fixed_widths:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+                table.setColumnWidth(column, fixed_widths[column])
+            else:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+        table.verticalHeader().setDefaultSectionSize(48)
+        table.setWordWrap(False)
+        table.setTextElideMode(Qt.ElideMiddle)
+        table.setMinimumHeight(190)
+        table.setStyleSheet(
+            table.styleSheet()
+            + "QTableWidget::item { padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,0.055); }"
+            + "QTableWidget::item:selected { background: rgba(45,105,210,0.28); color: #ffffff; }"
+        )
+
+    @staticmethod
+    def _compact_timestamp(value: str) -> str:
+        text = str(value or "").replace("T", " ")
+        return text[:16] if len(text) >= 16 else text
+
+    @staticmethod
+    def _fit_management_table_height(table: QTableWidget, row_count: int) -> None:
+        visible_rows = max(1, min(row_count, 7))
+        height = 50 + visible_rows * 48
+        table.setMinimumHeight(height)
+        table.setMaximumHeight(height)
+
+    def _confirm_delete(self, item_name: str) -> bool:
+        answer = QMessageBox.question(
+            self,
+            self._t("common.delete_confirm_title"),
+            self._t("common.delete_confirm_message", item=item_name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def _build_settings_panel(self) -> QWidget:
+        panel = QFrame()
+        panel.setObjectName("Panel")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(18)
+
+        title = QLabel(self._t("dashboard.section_settings"))
+        title.setStyleSheet("font-size: 20px; font-weight: 700; color: #f7fbff;")
+        subtitle = QLabel(self._t("dashboard.section_settings_subtitle"))
+        subtitle.setObjectName("Caption")
+        subtitle.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        if self._is_user():
+            layout.addWidget(self._build_user_mt5_settings_card())
+        layout.addWidget(self._build_mapping_management_card())
+        layout.addWidget(self._build_telegram_management_card())
+        return panel
+
+    def _build_mapping_management_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("Card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
+
+        toolbar = QHBoxLayout()
+        title = QLabel(self._t("settings.mappings_title"))
+        title.setObjectName("Headline")
+        add = QPushButton(self._t("common.add"))
+        add.setObjectName("TopButton")
+        add.clicked.connect(lambda: self._open_mapping_dialog())
+        toolbar.addWidget(title)
+        toolbar.addStretch(1)
+        toolbar.addWidget(add)
+        layout.addLayout(toolbar)
+
+        context = QLabel(
+            self._t("settings.mapping_all_context")
+            if self._is_admin()
+            else self._symbol_mapping_context_text()
+        )
+        context.setStyleSheet("color: #72b8ff; font-size: 12px; font-weight: 700;")
+        self.mapping_context_label = context
+        layout.addWidget(context)
+
+        self.mapping_status_label = QLabel("")
+        self.mapping_status_label.setObjectName("Caption")
+        layout.addWidget(self.mapping_status_label)
+
+        table = QTableWidget(0, 5)
+        table.setHorizontalHeaderLabels([
+            self._t("settings.mapping_column_account"), self._t("settings.column_signal"),
+            self._t("settings.column_broker"), self._t("settings.column_updated"),
+            self._t("common.actions"),
+        ])
+        self.mapping_table = table
+        self._fill_table(table, [], "mapping")
+        self._configure_management_table(
+            table,
+            stretch_columns=(0, 1, 2),
+            fixed_widths={3: 160, 4: 164},
+        )
+        self._refresh_mapping_table()
+        layout.addWidget(table)
+        return card
+
+    def _build_telegram_management_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("Card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
+
+        toolbar = QHBoxLayout()
+        title = QLabel(self._t("settings.telegram_configs_title"))
+        title.setObjectName("Headline")
+        refresh = QPushButton(self._t("settings.telegram_refresh_button"))
+        refresh.setObjectName("TopButton")
+        refresh.clicked.connect(self._refresh_telegram_dialogs)
+        add = QPushButton(self._t("common.add"))
+        add.setObjectName("TopButton")
+        add.clicked.connect(lambda: self._open_telegram_config_dialog())
+        toolbar.addWidget(title)
+        toolbar.addStretch(1)
+        toolbar.addWidget(refresh)
+        toolbar.addWidget(add)
+        layout.addLayout(toolbar)
+
+        self.telegram_config_status_label = QLabel(self._t("settings.telegram_status_loading"))
+        self.telegram_config_status_label.setObjectName("Caption")
+        layout.addWidget(self.telegram_config_status_label)
+
+        table = QTableWidget(0, 5)
+        table.setHorizontalHeaderLabels([
+            self._t("settings.telegram_column_channel"), self._t("settings.telegram_column_channel_id"),
+            self._t("settings.telegram_column_topic"), self._t("settings.column_updated"),
+            self._t("common.actions"),
+        ])
+        self.telegram_config_table = table
+        self._fill_table(table, [], "telegram_config")
+        self._configure_management_table(
+            table,
+            stretch_columns=(0,),
+            fixed_widths={1: 170, 2: 90, 3: 160, 4: 164},
+        )
+        layout.addWidget(table)
+        self._refresh_telegram_source_table()
+        self._refresh_telegram_dialogs()
+        return card
+
+    def _build_settings_panel_legacy(self) -> QWidget:
         panel = QFrame()
         panel.setObjectName("Panel")
         layout = QVBoxLayout(panel)
@@ -1888,19 +2230,115 @@ class DashboardWindow(QMainWindow):
             )
         self._refresh_mapping_table()
 
+    def _mapping_scope_options(self) -> list[tuple[str, str]]:
+        if not self._is_admin():
+            return [(self._t("settings.scope_user_account"), SymbolMappingService.USER_SCOPE)]
+        self._reload_mt5_accounts()
+        return [
+            (account.display_name, SymbolMappingService.account_scope(account.account_key))
+            for account in self.mt5_accounts
+        ]
+
+    def _mapping_scope_label(self, scope_key: str) -> str:
+        if scope_key == SymbolMappingService.USER_SCOPE:
+            return self._t("settings.scope_user_short")
+        for label, option_scope in self._mapping_scope_options():
+            if option_scope == scope_key:
+                return label
+        return scope_key
+
+    def _open_mapping_dialog(self, mapping: SymbolMapping | None = None) -> None:
+        scope_options = self._mapping_scope_options()
+        if not scope_options:
+            QMessageBox.warning(self, self._t("settings.title"), self._t("settings.scope_select_account"))
+            return
+
+        dialog, layout = self._management_dialog(
+            self._t("settings.mapping_edit_title") if mapping else self._t("settings.mapping_add_title")
+        )
+        account_label = QLabel(self._t("settings.mapping_account"))
+        account_combo = QComboBox()
+        for label, option_scope in scope_options:
+            account_combo.addItem(label, option_scope)
+            if mapping is not None and mapping.scope_key == option_scope:
+                account_combo.setCurrentIndex(account_combo.count() - 1)
+        layout.addWidget(account_label)
+        layout.addWidget(account_combo)
+        signal_input = self._dialog_field(
+            layout,
+            self._t("settings.signal_symbol"),
+            mapping.signal_symbol if mapping else "",
+            "XAUUSD / GOLD",
+        )
+        broker_input = self._dialog_field(
+            layout,
+            self._t("settings.broker_symbol"),
+            mapping.broker_symbol if mapping else "",
+            "XAUUSDm",
+        )
+        error = QLabel("")
+        error.setStyleSheet("color: #ff8b8b;")
+        layout.addWidget(error)
+        save = self._dialog_actions(layout, dialog, self._t("common.save"))
+
+        def persist() -> None:
+            signal_symbol = signal_input.text().strip()
+            broker_symbol = broker_input.text().strip()
+            if not signal_symbol or not broker_symbol:
+                error.setText(self._t("settings.status_invalid"))
+                return
+            scope_key = str(account_combo.currentData() or "").strip()
+            if not scope_key:
+                error.setText(self._t("settings.scope_select_account"))
+                return
+            saved = self.symbol_mapping_service.upsert_mapping(scope_key, signal_symbol, broker_symbol)
+            if mapping is not None and (
+                mapping.scope_key != scope_key
+                or mapping.signal_symbol.strip().upper() != saved.signal_symbol.strip().upper()
+            ):
+                self.symbol_mapping_service.delete_mapping(mapping.scope_key, mapping.signal_symbol)
+            status = self._widget_ref("mapping_status_label")
+            if status is not None:
+                status.setText(self._t("settings.status_saved", signal_symbol=saved.signal_symbol, broker_symbol=saved.broker_symbol))
+            dialog.accept()
+            self._refresh_mapping_table()
+
+        save.clicked.connect(persist)
+        dialog.exec()
+
+    def _delete_mapping(self, mapping: SymbolMapping) -> None:
+        if not self._confirm_delete(f"{mapping.signal_symbol} -> {mapping.broker_symbol}"):
+            return
+        self.symbol_mapping_service.delete_mapping(mapping.scope_key, mapping.signal_symbol)
+        self._refresh_mapping_table()
+
     def _refresh_mapping_table(self) -> None:
         table = self._widget_ref("mapping_table")
         if table is None:
             return
-        scope_key = self._current_symbol_mapping_scope()
-        mappings = self.symbol_mapping_service.list_mappings(scope_key) if scope_key else []
-        rows = [
-            (mapping.signal_symbol, mapping.broker_symbol, mapping.updated_at.replace("T", " "))
-            for mapping in mappings
-        ]
+        mappings = (
+            self.symbol_mapping_service.list_all_mappings()
+            if self._is_admin()
+            else self.symbol_mapping_service.list_mappings(SymbolMappingService.USER_SCOPE)
+        )
+        scope_labels = {scope: label for label, scope in self._mapping_scope_options()}
+        scope_labels[SymbolMappingService.USER_SCOPE] = self._t("settings.scope_user_short")
         table.clearContents()
-        table.setRowCount(len(rows))
-        self._fill_table(table, rows, "mapping")
+        table.setRowCount(len(mappings))
+        for row_index, mapping in enumerate(mappings):
+            table.setItem(row_index, 0, QTableWidgetItem(scope_labels.get(mapping.scope_key, mapping.scope_key)))
+            table.setItem(row_index, 1, QTableWidgetItem(mapping.signal_symbol))
+            table.setItem(row_index, 2, QTableWidgetItem(mapping.broker_symbol))
+            table.setItem(row_index, 3, QTableWidgetItem(self._compact_timestamp(mapping.updated_at)))
+            table.setCellWidget(
+                row_index,
+                4,
+                self._table_action_widget(
+                    lambda _checked=False, item=mapping: self._open_mapping_dialog(item),
+                    lambda _checked=False, item=mapping: self._delete_mapping(item),
+                ),
+            )
+        self._fit_management_table_height(table, len(mappings))
 
     def _current_symbol_mapping_scope(self) -> str:
         if self._is_admin():
@@ -1922,7 +2360,11 @@ class DashboardWindow(QMainWindow):
         self._refresh_mapping_account_selector()
         context_label = self._widget_ref("mapping_context_label")
         if context_label is not None:
-            context_label.setText(self._symbol_mapping_context_text())
+            context_label.setText(
+                self._t("settings.mapping_all_context")
+                if self._is_admin()
+                else self._symbol_mapping_context_text()
+            )
         self._refresh_mapping_table()
 
     def _refresh_mapping_account_selector(self) -> None:
@@ -1984,8 +2426,6 @@ class DashboardWindow(QMainWindow):
     def _after_telegram_dialogs_loaded(self, future: Future) -> None:
         status_label = self._widget_ref("telegram_config_status_label")
         combo = self._widget_ref("telegram_channel_combo")
-        if combo is None:
-            return
 
         try:
             dialogs = future.result()
@@ -1995,13 +2435,96 @@ class DashboardWindow(QMainWindow):
             return
 
         self.telegram_dialog_options = dialogs
-        combo.clear()
-        for item in dialogs:
-            username = f" @{item.username}" if item.username else ""
-            combo.addItem(f"{item.title}{username}", item.channel_id)
+        if combo is not None:
+            desired_channel_id = combo.property("desired_channel_id")
+            combo.clear()
+            for item in dialogs:
+                username = f" @{item.username}" if item.username else ""
+                combo.addItem(f"{item.title}{username}", item.channel_id)
+            if desired_channel_id is not None:
+                for index in range(combo.count()):
+                    if int(combo.itemData(index)) == int(desired_channel_id):
+                        combo.setCurrentIndex(index)
+                        break
 
         if status_label is not None:
             status_label.setText(self._t("settings.telegram_status_loaded", count=len(dialogs)))
+
+    def _open_telegram_config_dialog(self, config: TelegramSourceConfig | None = None) -> None:
+        if not self.telegram_dialog_options and config is None:
+            self._refresh_telegram_dialogs()
+            QMessageBox.information(
+                self,
+                self._t("settings.telegram_configs_title"),
+                self._t("settings.telegram_wait_for_channels"),
+            )
+            return
+
+        dialog, layout = self._management_dialog(
+            self._t("settings.telegram_edit_title") if config else self._t("settings.telegram_add_title")
+        )
+        channel_label = QLabel(self._t("settings.telegram_channel"))
+        combo = QComboBox()
+        desired_channel_id = config.channel_id if config else None
+        combo.setProperty("desired_channel_id", desired_channel_id)
+        options = list(self.telegram_dialog_options)
+        if config is not None and not any(item.channel_id == config.channel_id for item in options):
+            options.insert(0, TelegramDialogItem(config.channel_id, config.channel_title, "", "channel"))
+        for item in options:
+            username = f" @{item.username}" if item.username else ""
+            combo.addItem(f"{item.title}{username}", item.channel_id)
+            if desired_channel_id is not None and item.channel_id == desired_channel_id:
+                combo.setCurrentIndex(combo.count() - 1)
+        self.telegram_channel_combo = combo
+        layout.addWidget(channel_label)
+        layout.addWidget(combo)
+        topic_input = self._dialog_field(
+            layout,
+            self._t("settings.telegram_topic"),
+            "" if config is None or config.topic_id is None else str(config.topic_id),
+            self._t("settings.telegram_topic_placeholder"),
+        )
+        error = QLabel("")
+        error.setStyleSheet("color: #ff8b8b;")
+        layout.addWidget(error)
+        save = self._dialog_actions(layout, dialog, self._t("common.save"))
+
+        def persist() -> None:
+            index = combo.currentIndex()
+            if index < 0:
+                error.setText(self._t("settings.telegram_status_need_channel"))
+                return
+            channel_id = int(combo.itemData(index))
+            option = next((item for item in options if item.channel_id == channel_id), None)
+            channel_title = option.title if option is not None else combo.currentText().strip()
+            topic_raw = topic_input.text().strip()
+            try:
+                topic_id = int(topic_raw) if topic_raw else None
+            except ValueError:
+                error.setText(self._t("settings.telegram_status_invalid_topic"))
+                return
+            saved = self.telegram_source_config_service.upsert_source(channel_id, channel_title, topic_id)
+            if config is not None and config.source_key != saved.source_key:
+                self.telegram_source_config_service.delete_source(config.source_key)
+            status = self._widget_ref("telegram_config_status_label")
+            if status is not None:
+                status.setText(self._t("settings.telegram_status_saved", channel=saved.channel_title, topic=saved.topic_id or "-"))
+            dialog.accept()
+            self.telegram_channel_combo = None
+            self._refresh_telegram_source_table()
+            self._restart_signal_listener_for_config_change()
+
+        save.clicked.connect(persist)
+        dialog.finished.connect(lambda _result: setattr(self, "telegram_channel_combo", None))
+        dialog.exec()
+
+    def _delete_telegram_config(self, config: TelegramSourceConfig) -> None:
+        label = f"{config.channel_title} / {config.topic_id or '-'}"
+        if not self._confirm_delete(label):
+            return
+        self.telegram_source_config_service.delete_source(config.source_key)
+        self._refresh_telegram_source_table()
+        self._restart_signal_listener_for_config_change()
 
     def _save_telegram_source_config(self) -> None:
         combo = self._widget_ref("telegram_channel_combo")
@@ -2087,12 +2610,21 @@ class DashboardWindow(QMainWindow):
             channel_id_item = QTableWidgetItem(str(config.channel_id))
             channel_id_item.setData(Qt.UserRole, config.source_key)
             topic_item = QTableWidgetItem("-" if config.topic_id is None else str(config.topic_id))
-            updated_item = QTableWidgetItem(config.updated_at.replace("T", " "))
+            updated_item = QTableWidgetItem(self._compact_timestamp(config.updated_at))
 
             table.setItem(row_index, 0, channel_item)
             table.setItem(row_index, 1, channel_id_item)
             table.setItem(row_index, 2, topic_item)
             table.setItem(row_index, 3, updated_item)
+            table.setCellWidget(
+                row_index,
+                4,
+                self._table_action_widget(
+                    lambda _checked=False, item=config: self._open_telegram_config_dialog(item),
+                    lambda _checked=False, item=config: self._delete_telegram_config(item),
+                ),
+            )
+        self._fit_management_table_height(table, len(configs))
 
     def _restart_signal_listener_for_config_change(self) -> None:
         if self.signal_listener is None:
@@ -2310,6 +2842,55 @@ class DashboardWindow(QMainWindow):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(18)
 
+        header = QHBoxLayout()
+        heading = QVBoxLayout()
+        title = QLabel(self._t("dashboard.mt5_accounts_title"))
+        title.setStyleSheet("font-size: 20px; font-weight: 700; color: #f7fbff;")
+        subtitle = QLabel(self._t("dashboard.mt5_accounts_subtitle"))
+        subtitle.setObjectName("Caption")
+        heading.addWidget(title)
+        heading.addWidget(subtitle)
+        add = QPushButton(self._t("common.add"))
+        add.setObjectName("TopButton")
+        add.clicked.connect(lambda: self._open_mt5_account_dialog())
+        header.addLayout(heading, 1)
+        header.addWidget(add)
+        layout.addLayout(header)
+
+        self.mt5_accounts_status_label = QLabel("")
+        self.mt5_accounts_status_label.setObjectName("Caption")
+        layout.addWidget(self.mt5_accounts_status_label)
+
+        table = QTableWidget(0, 7)
+        table.setHorizontalHeaderLabels([
+            self._t("dashboard.mt5_accounts_column_name"),
+            self._t("dashboard.mt5_accounts_column_path"),
+            self._t("dashboard.mt5_accounts_column_lot"),
+            self._t("dashboard.mt5_accounts_column_active"),
+            self._t("dashboard.mt5_accounts_column_auto_trade"),
+            self._t("dashboard.mt5_accounts_column_updated"),
+            self._t("common.actions"),
+        ])
+        self.mt5_accounts_table = table
+        self._fill_table(table, [], "mt5_accounts")
+        table.setSelectionMode(QAbstractItemView.NoSelection)
+        table.setSelectionBehavior(QAbstractItemView.SelectItems)
+        self._configure_management_table(
+            table,
+            stretch_columns=(1,),
+            fixed_widths={0: 140, 2: 72, 3: 76, 4: 96, 5: 160, 6: 278},
+        )
+        layout.addWidget(table)
+        self._refresh_mt5_accounts_table()
+        return panel
+
+    def _build_mt5_accounts_panel_legacy(self) -> QWidget:
+        panel = QFrame()
+        panel.setObjectName("Panel")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(18)
+
         title = QLabel(self._t("dashboard.mt5_accounts_title"))
         title.setStyleSheet("font-size: 20px; font-weight: 700; color: #f7fbff;")
         subtitle = QLabel(self._t("dashboard.mt5_accounts_subtitle"))
@@ -2452,9 +3033,13 @@ class DashboardWindow(QMainWindow):
             name_item = QTableWidgetItem(account.display_name)
             name_item.setData(Qt.UserRole, account.account_key)
             path_item = QTableWidgetItem(account.terminal_path)
+            path_item.setToolTip(account.terminal_path)
             lot_item = QTableWidgetItem(f"{account.default_lot:g}")
             active_item = QTableWidgetItem(self._t("dashboard.mt5_accounts_active_yes") if account.is_active else self._t("dashboard.mt5_accounts_active_no"))
-            updated_item = QTableWidgetItem(account.updated_at.replace("T", " "))
+            updated_item = QTableWidgetItem(self._compact_timestamp(account.updated_at))
+            lot_item.setTextAlignment(Qt.AlignCenter)
+            active_item.setTextAlignment(Qt.AlignCenter)
+            updated_item.setTextAlignment(Qt.AlignCenter)
             auto_trade_toggle = QPushButton()
             auto_trade_toggle.setCheckable(True)
             auto_trade_toggle.setChecked(account.auto_trade_enabled)
@@ -2472,14 +3057,147 @@ class DashboardWindow(QMainWindow):
             table.setItem(row_index, 1, path_item)
             table.setItem(row_index, 2, lot_item)
             table.setItem(row_index, 3, active_item)
-            table.setCellWidget(row_index, 4, auto_trade_toggle)
+            table.setCellWidget(row_index, 4, self._centered_cell_widget(auto_trade_toggle))
             table.setItem(row_index, 5, updated_item)
+            table.setCellWidget(
+                row_index,
+                6,
+                self._mt5_account_action_widget(account),
+            )
 
-        selected_key = self.selected_mt5_account_key
-        for row_index, account in enumerate(self.mt5_accounts):
-            if account.account_key == selected_key:
-                table.selectRow(row_index)
-                break
+        self._fit_management_table_height(table, len(self.mt5_accounts))
+
+    def _open_mt5_account_dialog(self, account: MT5AccountConfig | None = None) -> None:
+        dialog, layout = self._management_dialog(
+            self._t("dashboard.mt5_accounts_edit_title") if account else self._t("dashboard.mt5_accounts_add_title"),
+            width=620,
+        )
+        name_input = self._dialog_field(
+            layout,
+            self._t("dashboard.mt5_accounts_name"),
+            account.display_name if account else "",
+            self._t("dashboard.mt5_accounts_name_placeholder"),
+        )
+        path_input = self._dialog_field(
+            layout,
+            self._t("dashboard.mt5_accounts_path"),
+            account.terminal_path if account else "",
+            "D:/MT5/terminal64.exe",
+        )
+        browse = QPushButton(self._t("dashboard.mt5_accounts_browse"))
+
+        def browse_path() -> None:
+            selected_path, _ = QFileDialog.getOpenFileName(
+                dialog,
+                self._t("mt5.file_dialog_title"),
+                str(Path(path_input.text()).parent) if path_input.text().strip() else "",
+                "MT5 Terminal (terminal.exe terminal64.exe);;Executable (*.exe);;All Files (*.*)",
+            )
+            if selected_path:
+                path_input.setText(selected_path)
+
+        browse.clicked.connect(browse_path)
+        layout.addWidget(browse, 0, Qt.AlignLeft)
+        lot_input = self._dialog_field(
+            layout,
+            self._t("dashboard.mt5_accounts_default_lot"),
+            f"{account.default_lot:g}" if account else f"{self.settings.mt5_default_lot:g}",
+            "0.01",
+        )
+
+        error = QLabel("")
+        error.setStyleSheet("color: #ff8b8b;")
+        layout.addWidget(error)
+        save = self._dialog_actions(layout, dialog, self._t("common.save"))
+
+        def persist() -> None:
+            try:
+                default_lot = self._parse_lot_input(lot_input.text())
+                validated_path = self.mt5_launcher.validate_terminal_path(path_input.text().strip())
+            except (ValueError, MT5LauncherError) as exc:
+                error.setText(str(exc))
+                return
+            existing_path_account = self.mt5_account_service.get_account_by_path(str(validated_path))
+            if existing_path_account is not None and (
+                account is None or existing_path_account.account_key != account.account_key
+            ):
+                error.setText(
+                    self._t(
+                        "dashboard.mt5_accounts_path_exists",
+                        account=existing_path_account.display_name,
+                    )
+                )
+                return
+            saved = self.mt5_account_service.upsert_account(
+                display_name=name_input.text().strip(),
+                terminal_path=str(validated_path),
+                default_lot=default_lot,
+                account_key=account.account_key if account else None,
+                set_active=not self.mt5_account_service.list_accounts(),
+            )
+            self._reload_mt5_accounts()
+            if saved.is_active:
+                self._apply_selected_mt5_account(saved, persist=True, refresh_runtime=True)
+            dialog.accept()
+            self._refresh_mt5_accounts_table()
+            self._refresh_mt5_account_selector()
+            self._refresh_symbol_mapping_context()
+            status = self._widget_ref("mt5_accounts_status_label")
+            if status is not None:
+                status.setText(self._t("dashboard.mt5_accounts_saved", account=saved.display_name))
+
+        save.clicked.connect(persist)
+        dialog.exec()
+
+    def _delete_mt5_account(self, account: MT5AccountConfig) -> None:
+        if not self._confirm_delete(account.display_name):
+            return
+        deleted = self.mt5_account_service.delete_account(account.account_key)
+        if deleted is None:
+            return
+        self._reload_mt5_accounts()
+        fallback = self.mt5_account_service.get_active_account()
+        if fallback is not None:
+            self._apply_selected_mt5_account(fallback, persist=True, refresh_runtime=True)
+        else:
+            self.selected_mt5_account_key = ""
+            self.context["selected_mt5_account_key"] = ""
+            self.context["mt5_terminal_path"] = self.user_mt5_terminal_path
+            self._save_app_state(selected_mt5_account_key="")
+            self.account_snapshot = None
+            self.current_positions = []
+            self._refresh_metrics_panel()
+            self._refresh_positions_table()
+        self._refresh_mt5_accounts_table()
+        self._refresh_mt5_account_selector()
+        self._refresh_symbol_mapping_context()
+        status = self._widget_ref("mt5_accounts_status_label")
+        if status is not None:
+            status.setText(self._t("dashboard.mt5_accounts_deleted", account=deleted.display_name))
+
+    def _set_mt5_account_active(self, account: MT5AccountConfig) -> None:
+        selected = self.mt5_account_service.set_active(account.account_key)
+        if selected is None:
+            return
+        self._reload_mt5_accounts()
+        self._apply_selected_mt5_account(selected, persist=True, refresh_runtime=True)
+        self._refresh_mt5_accounts_table()
+        self._refresh_mt5_account_selector()
+        self._refresh_symbol_mapping_context()
+        status = self._widget_ref("mt5_accounts_status_label")
+        if status is not None:
+            status.setText(self._t("dashboard.mt5_accounts_set_active_done", account=selected.display_name))
+
+    def _launch_mt5_account(self, account: MT5AccountConfig) -> None:
+        status = self._widget_ref("mt5_accounts_status_label")
+        try:
+            self.mt5_launcher.launch_minimized(account.terminal_path)
+        except MT5LauncherError as exc:
+            if status is not None:
+                status.setText(str(exc))
+            return
+        if status is not None:
+            status.setText(self._t("dashboard.mt5_accounts_opened", account=account.display_name))
 
     def _style_mt5_auto_trade_toggle(self, button: QPushButton, enabled: bool) -> None:
         button.setText("●")
@@ -3410,7 +4128,7 @@ class DashboardWindow(QMainWindow):
         badge.setStyleSheet(
             f"color: {self._log_level_color(log_event.level)}; padding: 4px 8px; font-size: 10px; font-weight: 700;"
         )
-        text = QLabel(log_event.message)
+        text = QLabel(self._lt(log_event.message))
         text.setObjectName("LogText")
         row.addWidget(time)
         row.addSpacing(8)
@@ -3442,20 +4160,20 @@ class DashboardWindow(QMainWindow):
     def _display_signal_type(self, signal: ParsedSignal) -> str:
         if signal.action == "open":
             if signal.order_side == "buy" and signal.order_kind == "limit":
-                return self._t("dashboard.buy_limit")
+                return self._lt(self._t("dashboard.buy_limit"))
             if signal.order_side == "sell" and signal.order_kind == "limit":
-                return self._t("dashboard.sell_limit")
+                return self._lt(self._t("dashboard.sell_limit"))
             if signal.order_side == "buy":
-                return self._t("dashboard.buy")
-            return self._t("dashboard.sell")
+                return self._lt(self._t("dashboard.buy"))
+            return self._lt(self._t("dashboard.sell"))
         if signal.action == "update":
-            return self._t("dashboard.update")
+            return self._lt(self._t("dashboard.update"))
         if signal.action == "partial_close":
-            return self._t("dashboard.partial_close")
-        return self._t("dashboard.close")
+            return self._lt(self._t("dashboard.partial_close"))
+        return self._lt(self._t("dashboard.close"))
 
     def _display_signal_status(self, status_code: str) -> str:
-        return {
+        status_text = {
             "received": self._t("dashboard.status_received"),
             "opened": self._t("dashboard.status_opened"),
             "updated": self._t("dashboard.status_updated"),
@@ -3464,6 +4182,7 @@ class DashboardWindow(QMainWindow):
             "failed": self._t("dashboard.status_failed"),
             "ignored": self._t("dashboard.status_ignored"),
         }.get(status_code, status_code.upper())
+        return self._lt(status_text)
 
     def _display_log_level(self, level: str) -> str:
         return {
@@ -3883,6 +4602,7 @@ class DashboardWindow(QMainWindow):
             self.signal_listener.stop()
         self.license_executor.shutdown(wait=False, cancel_futures=True)
         self.runtime_executor.shutdown(wait=False, cancel_futures=True)
+        self.mt5_trade_executor.shutdown(wait=False, cancel_futures=True)
         super().closeEvent(event)
 
     def _build_footer(self) -> QWidget:
@@ -3920,9 +4640,12 @@ class DashboardWindow(QMainWindow):
         return footer
 
 
-def run_dashboard(settings: AppSettings, context: dict[str, str]) -> int:
+def run_dashboard(settings: AppSettings, context: dict[str, str]) -> bool:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setFont(QFont("Segoe UI", 10))
+    if settings.app_icon_path is not None and settings.app_icon_path.exists():
+        app.setWindowIcon(QIcon(str(settings.app_icon_path)))
     window = DashboardWindow(settings, context)
     window.showMaximized()
-    return app.exec()
+    app.exec()
+    return window.logout_requested

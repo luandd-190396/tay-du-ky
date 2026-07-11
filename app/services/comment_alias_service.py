@@ -34,17 +34,22 @@ class CommentAliasService:
             return existing
 
         created_at = datetime.now().astimezone().isoformat(timespec="seconds")
-        mt5_comment = self._generate_unique_alias()
-        with closing(self._connect()) as connection:
-            connection.execute(
-                """
-                INSERT INTO comment_aliases(original_comment, mt5_comment, created_at)
-                VALUES(?, ?, ?)
-                """,
-                (normalized_comment, mt5_comment, created_at),
-            )
-            connection.commit()
-        return CommentAlias(normalized_comment, mt5_comment, created_at)
+        while True:
+            mt5_comment = self._generate_unique_alias()
+            with closing(self._connect()) as connection:
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO comment_aliases(original_comment, mt5_comment, created_at)
+                    VALUES(?, ?, ?)
+                    """,
+                    (normalized_comment, mt5_comment, created_at),
+                )
+                connection.commit()
+
+            # Another MT5 worker may have inserted this comment first.
+            alias = self.find_alias(normalized_comment)
+            if alias is not None:
+                return alias
 
     def find_alias(self, original_comment: str) -> CommentAlias | None:
         normalized_comment = self._normalize_comment(original_comment)

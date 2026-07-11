@@ -7,6 +7,7 @@ import gspread
 from google.oauth2.service_account import Credentials
 from gspread.exceptions import WorksheetNotFound
 
+from app.i18n import tr
 from app.config.settings import AppSettings
 from app.i18n import tr
 from app.services.telegram_auth import AuthenticatedUser
@@ -105,13 +106,13 @@ class GoogleSheetsService:
     def update_balance_column_e(self, telegram_id: str, balance: float) -> None:
         telegram_id = str(telegram_id).strip()
         if not telegram_id:
-            raise GoogleSheetsError("Missing telegram_id for balance sync")
+            raise GoogleSheetsError(tr("sheets.balance_sync_missing_telegram_id"))
 
         worksheet = self._get_worksheet()
         existing_header = self._ensure_header(worksheet)
         row_index = self._find_account_row(worksheet, telegram_id, existing_header)
         if row_index is None:
-            raise GoogleSheetsError(f"Account {telegram_id} not found in Google Sheet")
+            raise GoogleSheetsError(tr("sheets.balance_sync_account_not_found", telegram_id=telegram_id))
 
         balance_column = self._column_letter(existing_header.index("balance") + 1) if "balance" in existing_header else "E"
         worksheet.update(
@@ -124,16 +125,22 @@ class GoogleSheetsService:
         if self._worksheet is not None:
             return self._worksheet
 
-        credentials_path = self.settings.resolved_google_service_account_path
-        if credentials_path is None:
-            raise GoogleSheetsError(tr("sheets.no_service_account_env"))
-        if not credentials_path.exists():
-            raise GoogleSheetsError(tr("sheets.no_service_account_file", path=credentials_path))
         if not self.settings.google_sheet_id:
             raise GoogleSheetsError(tr("sheets.no_sheet_id"))
 
         try:
-            credentials = Credentials.from_service_account_file(str(credentials_path), scopes=self.SCOPES)
+            if self.settings.google_service_account_info:
+                credentials = Credentials.from_service_account_info(
+                    self.settings.google_service_account_info,
+                    scopes=self.SCOPES,
+                )
+            else:
+                credentials_path = self.settings.resolved_google_service_account_path
+                if credentials_path is None:
+                    raise GoogleSheetsError(tr("sheets.no_service_account_env"))
+                if not credentials_path.exists():
+                    raise GoogleSheetsError(tr("sheets.no_service_account_file", path=credentials_path))
+                credentials = Credentials.from_service_account_file(str(credentials_path), scopes=self.SCOPES)
             client = gspread.authorize(credentials)
             spreadsheet = client.open_by_key(self.settings.google_sheet_id)
             try:
